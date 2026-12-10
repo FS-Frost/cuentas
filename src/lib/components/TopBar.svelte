@@ -9,20 +9,11 @@
     onNewPeriod,
     onRenamePeriod,
     onDeletePeriod,
-    onSearch,
   }: {
     onNewPeriod: () => void;
     onRenamePeriod: () => void;
     onDeletePeriod: () => void;
-    onSearch: (q: string) => void;
   } = $props();
-
-  let query = $state("");
-
-  function submitSearch(e: Event) {
-    e.preventDefault();
-    onSearch(query);
-  }
 
   const now = new Date();
   const todayYear = String(now.getFullYear());
@@ -135,16 +126,8 @@
       {/snippet}
     </Menu>
 
-    <!-- Búsqueda -->
-    <form class="min-w-40 flex-1" onsubmit={submitSearch}>
-      <input
-        class="w-full max-w-xs rounded-md border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm"
-        type="search"
-        placeholder="Buscar servicio en {app.period || 'el periodo'}…"
-        bind:value={query}
-        disabled={!app.period}
-      />
-    </form>
+    <!-- Empuja pendientes y ⋯ a la derecha (los filtros viven en las tablas) -->
+    <div class="flex-1"></div>
 
     <!-- Alerta de pendientes -->
     {#if app.pendingCount > 0}

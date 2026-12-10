@@ -113,17 +113,6 @@ export const api = {
   listPending: async ({ period, onMonth }: { period: string; onMonth?: (n: number) => void }) => ({
     items: await accounts.listPending(fs(), period, onMonth),
   }),
-  search: async ({
-    period,
-    query,
-    categoria,
-    estado,
-  }: {
-    period: string;
-    query: string;
-    categoria: string | null;
-    estado: "all" | "paid" | "pending";
-  }) => ({ items: await accounts.search(fs(), period, query, categoria, estado) }),
 
   // ---- Notas ----
   getNotes: async ({ period, monthNN, service }: Svc) => ({

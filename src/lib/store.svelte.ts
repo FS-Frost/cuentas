@@ -6,6 +6,7 @@ import { createPeriod, inspectRoot } from "./domain/accounts";
 import * as rootStore from "./root";
 import { pushToast } from "./toast.svelte";
 import { SvelteSet } from "svelte/reactivity";
+import type { Filters, SortState } from "./table";
 import type {
   MonthInfo,
   MonthSummary,
@@ -27,7 +28,7 @@ const FOCUS_REFRESH_MIN_MS = 1000;
 // cada 5 min; el mes visible se relee siempre.
 const PENDING_REFRESH_MIN_MS = 5 * 60_000;
 
-export type ViewMode = "dashboard" | "pending" | "search" | "recurring";
+export type ViewMode = "dashboard" | "pending" | "recurring";
 
 const MONTH_NAMES = [
   "Enero",
@@ -91,6 +92,13 @@ class AppStore {
 
   view = $state<ViewMode>("dashboard");
   recurring = $state<RecurringService[]>([]);
+
+  /** Filtros/orden de la tabla del mes: se mantienen al cambiar de mes o año. */
+  monthFilters = $state<Filters>({});
+  monthSort = $state<SortState>(null);
+  /** Filtros/orden de la tabla de Pendientes del año (independientes del mes). */
+  pendingFilters = $state<Filters>({});
+  pendingSort = $state<SortState>(null);
 
   get monthName(): string {
     return MONTH_NAMES[parseInt(this.monthNN, 10) - 1] ?? "";

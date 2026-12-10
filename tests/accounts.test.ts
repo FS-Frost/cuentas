@@ -207,7 +207,7 @@ describe("recurrentes y utilidades", () => {
   });
 });
 
-describe("pendientes y búsqueda", () => {
+describe("pendientes", () => {
   test("listPending lista servicios sin comprobante", async () => {
     await accounts.createPeriod(fsx, "2026");
     await accounts.createService(fsx, "2026", "04", null, "Luz");
@@ -220,27 +220,6 @@ describe("pendientes y búsqueda", () => {
     expect(pending.length).toBe(1);
     expect(pending[0].nombre).toBe("Agua");
     expect(pending[0].monthNN).toBe("05");
-  });
-
-  test("search filtra por texto, categoría y estado", async () => {
-    await accounts.createPeriod(fsx, "2026");
-    await accounts.createService(fsx, "2026", "04", "Depto", "Aguas Andinas");
-    await accounts.createService(fsx, "2026", "04", "Casa", "Aguas Casa");
-    await accounts.importFiles(fsx, "2026", "04", "[Depto] Aguas Andinas", [
-      { name: "c.pdf", data: blob("x") },
-    ]);
-
-    const byText = await accounts.search(fsx, "2026", "aguas", null, "all");
-    expect(byText.length).toBe(2);
-
-    const byCat = await accounts.search(fsx, "2026", "", "Depto", "all");
-    expect(byCat.map((h) => h.nombre)).toEqual(["Aguas Andinas"]);
-
-    const paid = await accounts.search(fsx, "2026", "", null, "paid");
-    expect(paid.map((h) => h.nombre)).toEqual(["Aguas Andinas"]);
-
-    const pending = await accounts.search(fsx, "2026", "", null, "pending");
-    expect(pending.map((h) => h.nombre)).toEqual(["Aguas Casa"]);
   });
 });
 

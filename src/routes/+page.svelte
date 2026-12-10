@@ -5,7 +5,6 @@
   import TopBar from "$lib/components/TopBar.svelte";
   import Dashboard from "$lib/components/Dashboard.svelte";
   import PendingPanel from "$lib/components/PendingPanel.svelte";
-  import SearchPanel from "$lib/components/SearchPanel.svelte";
   import RecurringSettings from "$lib/components/RecurringSettings.svelte";
   import ServicePanel from "$lib/components/ServicePanel.svelte";
   import Toasts from "$lib/components/Toasts.svelte";
@@ -15,7 +14,6 @@
   import Icon from "$lib/components/Icon.svelte";
 
   let selected = $state<ServiceInfo | null>(null);
-  let searchQuery = $state("");
 
   // Modales
   let showNewPeriod = $state(false);
@@ -35,11 +33,6 @@
     app.view = "dashboard";
     const found = app.services.find((s) => s.folder === folder);
     selected = found ?? null;
-  }
-
-  function runSearch(q: string) {
-    searchQuery = q;
-    app.view = "search";
   }
 
   async function submitNewPeriod() {
@@ -108,7 +101,6 @@
       onNewPeriod={() => (showNewPeriod = true)}
       onRenamePeriod={openRenamePeriod}
       onDeletePeriod={openDeletePeriod}
-      onSearch={runSearch}
     />
 
     <main class="flex-1 overflow-y-auto">
@@ -125,8 +117,6 @@
         <Dashboard onOpenService={openService} onNewService={() => (showNewService = true)} />
       {:else if app.view === "pending"}
         <PendingPanel onGoto={gotoService} />
-      {:else if app.view === "search"}
-        <SearchPanel query={searchQuery} onGoto={gotoService} />
       {:else if app.view === "recurring"}
         <RecurringSettings />
       {/if}

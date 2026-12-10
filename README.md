@@ -39,7 +39,10 @@ API: **tus archivos nunca salen de tu equipo** (el sitio es estático, sin backe
   archivos se descargan.
 - Notas por servicio (guardadas en `.cuentas.json` en la raíz).
 - Servicios recurrentes (plantilla) + "Aplicar plantilla" y "Copiar mes anterior".
-- Panel de pendientes y búsqueda/filtros (dentro del periodo).
+- El mes se ve como tabla (Estado · Tipo · Servicio · Comprobantes) con filtro por columna
+  (texto sin mayúsculas ni tildes, o selección) y orden por columna; los filtros se
+  mantienen al cambiar de mes.
+- Pendientes del año en tabla (Mes · Tipo · Servicio) con los mismos filtros.
 - Refresco al volver a la ventana y botón Recargar (para cambios hechos desde el
   Explorador o la nube).
 - Instalable y usable sin conexión; avisa cuando hay una versión nueva ("Recargar").

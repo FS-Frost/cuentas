@@ -24,7 +24,6 @@ import type {
   MonthSummary,
   PendingItem,
   RecurringService,
-  ServiceHit,
   ServiceInfo,
   TargetRef,
 } from "./types";
@@ -401,37 +400,6 @@ export async function listPending(
     }
   }
   return items;
-}
-
-export async function search(
-  fs: Fs,
-  period: string,
-  query: string,
-  categoria: string | null,
-  estado: "all" | "paid" | "pending",
-): Promise<ServiceHit[]> {
-  const q = query.trim().toLowerCase();
-  const hits: ServiceHit[] = [];
-  for (const month of await listMonths(fs, period)) {
-    for (const svc of await listServices(fs, period, month.nn)) {
-      if (q && !svc.nombre.toLowerCase().includes(q) && !svc.folder.toLowerCase().includes(q)) {
-        continue;
-      }
-      if (categoria !== null && (svc.categoria ?? "") !== categoria) continue;
-      if (estado === "paid" && !svc.paid) continue;
-      if (estado === "pending" && svc.paid) continue;
-      hits.push({
-        monthNN: month.nn,
-        monthName: month.name,
-        folder: svc.folder,
-        categoria: svc.categoria,
-        nombre: svc.nombre,
-        paid: svc.paid,
-        fileCount: svc.fileCount,
-      });
-    }
-  }
-  return hits;
 }
 
 // --------------------------------------------------------------------------

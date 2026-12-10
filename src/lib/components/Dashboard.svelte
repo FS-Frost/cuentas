@@ -1,9 +1,10 @@
 <script lang="ts">
   import { app } from "../store.svelte";
   import type { ServiceInfo } from "../domain/types";
-  import ServiceCard from "./ServiceCard.svelte";
+  import ServiceTable from "./ServiceTable.svelte";
   import Icon from "./Icon.svelte";
   import ConfirmModal from "./ConfirmModal.svelte";
+  import { applyFilters, hasActiveFilters, NONE, type Column } from "../table";
 
   let {
     onOpenService,
@@ -13,10 +14,43 @@
     onNewService: () => void;
   } = $props();
 
-  // Pendientes primero, pagados después.
-  const sortedServices = $derived(
-    [...app.services].sort((a, b) => Number(a.paid) - Number(b.paid)),
-  );
+  const columns: Column<ServiceInfo>[] = [
+    {
+      key: "estado",
+      label: "Estado",
+      filter: "select",
+      value: (s) => (s.paid ? "paid" : "pending"),
+      sort: (s) => Number(s.paid),
+    },
+    {
+      key: "tipo",
+      label: "Tipo",
+      filter: "select",
+      value: (s) => s.categoria ?? NONE,
+      sort: (s) => s.categoria ?? "",
+    },
+    {
+      key: "servicio",
+      label: "Servicio",
+      filter: "text",
+      text: (s) => `${s.categoria ?? ""} ${s.nombre}`,
+      sort: (s) => s.nombre,
+    },
+    { key: "comprobantes", label: "Comprobantes", sort: (s) => s.fileCount },
+  ];
+
+  // Orden por defecto: pendientes primero, luego por nombre.
+  const byPendingThenName = (a: ServiceInfo, b: ServiceInfo) =>
+    Number(a.paid) - Number(b.paid) ||
+    a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" });
+
+  function optionLabel(key: string, value: string): string {
+    if (key === "estado") return value === "paid" ? "Pagado" : "Pendiente";
+    return value === NONE ? "Sin categoría" : value;
+  }
+
+  const filtered = $derived(hasActiveFilters(app.monthFilters));
+  const shown = $derived(applyFilters(app.services, columns, app.monthFilters).length);
 
   let pendingAction = $state<"applyTemplate" | "copyPreviousMonth" | null>(null);
 
@@ -39,7 +73,12 @@
       </h2>
       <p class="text-sm text-slate-500 dark:text-slate-400">
         {app.summary.pagados} pagados · {app.summary.pendientes} pendientes ·
-        {app.summary.total} servicios
+        {#if filtered}
+          <span class="font-medium text-blue-600 dark:text-blue-400">mostrando {shown} de {app.summary.total} servicios</span>
+          · <button class="text-blue-600 dark:text-blue-400 hover:underline" onclick={() => (app.monthFilters = {})}>Limpiar filtros</button>
+        {:else}
+          {app.summary.total} servicios
+        {/if}
       </p>
     </div>
     <div class="flex flex-wrap gap-2">
@@ -60,7 +99,7 @@
     </div>
   </div>
 
-  <!-- Grilla de servicios -->
+  <!-- Tabla de servicios -->
   {#if app.services.length === 0}
     <div
       class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 bg-white/50 p-10 text-center text-slate-400 dark:text-slate-500"
@@ -72,11 +111,36 @@
       </p>
     </div>
   {:else}
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {#each sortedServices as service (service.folder)}
-        <ServiceCard {service} onOpen={onOpenService} />
-      {/each}
-    </div>
+    <ServiceTable
+      rows={app.services}
+      {columns}
+      bind:filters={app.monthFilters}
+      bind:sort={app.monthSort}
+      fallback={byPendingThenName}
+      rowKey={(s) => s.folder}
+      onRowClick={onOpenService}
+      {optionLabel}
+    >
+      {#snippet cell(s, col)}
+        {#if col.key === "estado"}
+          <span
+            class="inline-block rounded-full px-2 py-0.5 text-xs font-semibold {s.paid
+              ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+              : 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'}"
+          >{s.paid ? "Pagado" : "Pendiente"}</span>
+        {:else if col.key === "tipo"}
+          {#if s.categoria}
+            <span class="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-300">{s.categoria}</span>
+          {:else}
+            <span class="text-slate-400 dark:text-slate-500">—</span>
+          {/if}
+        {:else if col.key === "servicio"}
+          <span class="font-medium text-slate-800 dark:text-slate-100">{s.nombre}</span>
+        {:else}
+          <span class="tabular-nums text-slate-500 dark:text-slate-400">{s.fileCount}</span>
+        {/if}
+      {/snippet}
+    </ServiceTable>
   {/if}
 </div>
 

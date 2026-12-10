@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { app } from "../store.svelte";
+  import { app, MONTH_NAMES } from "../store.svelte";
   import { api } from "../api";
-  import { SvelteMap } from "svelte/reactivity";
   import type { PendingItem } from "../domain/types";
+  import { NONE, type Column } from "../table";
+  import ServiceTable from "./ServiceTable.svelte";
   import Icon from "./Icon.svelte";
 
   let { onGoto }: { onGoto: (monthNN: string, folder: string) => void } = $props();
@@ -24,22 +25,48 @@
     void load();
   });
 
-  const byMonth = $derived.by(() => {
-    const groups = new SvelteMap<string, PendingItem[]>();
-    for (const it of items) {
-      const key = `${it.monthNN} · ${it.monthName}`;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push(it);
-    }
-    return Array.from(groups.entries());
-  });
+  const columns: Column<PendingItem>[] = [
+    {
+      key: "mes",
+      label: "Mes",
+      filter: "select",
+      value: (it) => it.monthNN,
+      sort: (it) => Number(it.monthNN),
+    },
+    {
+      key: "tipo",
+      label: "Tipo",
+      filter: "select",
+      value: (it) => it.categoria ?? NONE,
+      sort: (it) => it.categoria ?? "",
+    },
+    {
+      key: "servicio",
+      label: "Servicio",
+      filter: "text",
+      text: (it) => `${it.categoria ?? ""} ${it.nombre}`,
+      sort: (it) => it.nombre,
+    },
+  ];
+
+  // Orden por defecto: por mes y luego por nombre.
+  const byMonthThenName = (a: PendingItem, b: PendingItem) =>
+    a.monthNN.localeCompare(b.monthNN) ||
+    a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" });
+
+  function optionLabel(key: string, value: string): string {
+    if (key === "mes") return `${value} · ${MONTH_NAMES[Number(value) - 1] ?? ""}`;
+    return value === NONE ? "Sin categoría" : value;
+  }
 </script>
 
-<div class="p-5">
-  <h2 class="mb-1 text-xl font-semibold text-slate-800 dark:text-slate-100">
-    Pendientes <span class="text-slate-400 dark:text-slate-500">{app.period}</span>
-  </h2>
-  <p class="mb-4 text-sm text-slate-500 dark:text-slate-400">Servicios sin comprobante en el periodo.</p>
+<div class="flex flex-col gap-4 p-5">
+  <div>
+    <h2 class="mb-1 text-xl font-semibold text-slate-800 dark:text-slate-100">
+      Pendientes <span class="text-slate-400 dark:text-slate-500">{app.period}</span>
+    </h2>
+    <p class="text-sm text-slate-500 dark:text-slate-400">Servicios sin comprobante en el periodo.</p>
+  </div>
 
   {#if loading}
     <p class="text-slate-400 dark:text-slate-500">Cargando…</p>
@@ -49,28 +76,29 @@
       No hay servicios pendientes en {app.period}.
     </div>
   {:else}
-    <div class="flex flex-col gap-5">
-      {#each byMonth as [month, group] (month)}
-        <div>
-          <h3 class="mb-2 text-sm font-semibold text-slate-500 dark:text-slate-400">{month}</h3>
-          <ul class="flex flex-col gap-1.5">
-            {#each group as it (it.monthNN + it.folder)}
-              <li>
-                <button
-                  class="flex w-full items-center justify-between rounded-lg border border-red-300 dark:border-red-700 bg-white dark:bg-slate-900 p-3 text-left hover:bg-red-50 dark:hover:bg-red-950/40"
-                  onclick={() => onGoto(it.monthNN, it.folder)}
-                >
-                  <span class="truncate">
-                    {#if it.categoria}<span class="text-xs text-slate-400 dark:text-slate-500">{it.categoria} · </span>{/if}
-                    <span class="text-slate-700 dark:text-slate-200">{it.nombre}</span>
-                  </span>
-                  <span class="shrink-0 rounded-full bg-red-100 dark:bg-red-900/40 px-2 py-0.5 text-xs font-semibold text-red-700 dark:text-red-300">Pendiente</span>
-                </button>
-              </li>
-            {/each}
-          </ul>
-        </div>
-      {/each}
-    </div>
+    <ServiceTable
+      rows={items}
+      {columns}
+      bind:filters={app.pendingFilters}
+      bind:sort={app.pendingSort}
+      fallback={byMonthThenName}
+      rowKey={(it) => it.monthNN + "/" + it.folder}
+      onRowClick={(it) => onGoto(it.monthNN, it.folder)}
+      {optionLabel}
+    >
+      {#snippet cell(it, col)}
+        {#if col.key === "mes"}
+          <span class="tabular-nums text-slate-600 dark:text-slate-300">{it.monthNN} · {it.monthName}</span>
+        {:else if col.key === "tipo"}
+          {#if it.categoria}
+            <span class="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-300">{it.categoria}</span>
+          {:else}
+            <span class="text-slate-400 dark:text-slate-500">—</span>
+          {/if}
+        {:else}
+          <span class="font-medium text-slate-800 dark:text-slate-100">{it.nombre}</span>
+        {/if}
+      {/snippet}
+    </ServiceTable>
   {/if}
 </div>

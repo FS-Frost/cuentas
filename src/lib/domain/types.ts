@@ -45,16 +45,6 @@ export interface PendingItem {
   nombre: string;
 }
 
-export interface ServiceHit {
-  monthNN: string;
-  monthName: string;
-  folder: string;
-  categoria: string | null;
-  nombre: string;
-  paid: boolean;
-  fileCount: number;
-}
-
 // Referencia a una entidad del árbol, usada para renombrar / eliminar / abrir.
 export type TargetRef =
   | { kind: "period"; period: string }
