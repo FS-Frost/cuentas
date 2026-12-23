@@ -33,6 +33,36 @@ async function registration(): Promise<ServiceWorkerRegistration | null> {
   }
 }
 
+/**
+ * Permiso de notificaciones combinando Notification.permission y la Permissions
+ * API: en la PWA instalada de Edge pueden no coincidir. Si cualquiera dice
+ * `denied` es denied; `granted` solo si ninguna lo contradice.
+ */
+async function effectivePermission(): Promise<NotificationPermission> {
+  const a = Notification.permission;
+  let b: PermissionState | null = null;
+  try {
+    b = (await navigator.permissions.query({ name: "notifications" })).state;
+  } catch {
+    /* sin Permissions API: se usa solo Notification.permission */
+  }
+  if (a === "denied" || b === "denied") return "denied";
+  if (a === "granted" && (b === null || b === "granted")) return "granted";
+  return "default";
+}
+
+/** "Notification=granted, permissions=denied" (las dos vías del navegador), para diagnóstico. */
+async function describePermission(): Promise<string> {
+  const viaNotification = typeof Notification === "undefined" ? "n/d" : Notification.permission;
+  let viaPermissions = "n/d";
+  try {
+    viaPermissions = (await navigator.permissions.query({ name: "notifications" })).state;
+  } catch {
+    /* sin Permissions API */
+  }
+  return `Notification=${viaNotification}, permissions=${viaPermissions}`;
+}
+
 class NotificationsStore {
   status = $state<NotifyStatus>("unsupported");
   background = $state<Background>("open-only");
@@ -43,8 +73,9 @@ class NotificationsStore {
       return;
     }
     const enabled = (await kvGet<boolean>(KV.enabled)) !== false;
-    if (Notification.permission === "granted") this.status = enabled ? "on" : "off";
-    else this.status = Notification.permission; // "default" | "denied"
+    const perm = await effectivePermission();
+    if (perm === "granted") this.status = enabled ? "on" : "off";
+    else this.status = perm; // "default" | "denied"
     if (this.status === "on") await this.registerPeriodic();
   }
 
@@ -78,11 +109,12 @@ class NotificationsStore {
    * Devuelve un mensaje de error o null.
    */
   async sendTest(): Promise<string | null> {
-    if (typeof Notification === "undefined" || Notification.permission !== "granted") {
-      return "Las notificaciones no están permitidas.";
-    }
+    if (typeof Notification === "undefined") return "Este navegador no tiene notificaciones.";
     const reg = await registration();
     if (!reg) return "No se encontró el service worker de la app. Recarga la página.";
+    // No se valida Notification.permission antes: en la PWA instalada de Edge se
+    // vio que puede contradecir al estado real. Se intenta y se informa el error
+    // que da el navegador.
     try {
       await reg.showNotification("Notificación de prueba", {
         body: "Si ves esto, los recordatorios funcionan.",
@@ -92,7 +124,11 @@ class NotificationsStore {
       });
       return null;
     } catch (e) {
-      return e instanceof Error ? e.message : String(e);
+      const reason = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+      const perms = await describePermission();
+      // Releer el permiso para que el interruptor no siga diciendo «Activadas».
+      await this.init();
+      return `No se pudo mostrar la notificación (${reason}). Permiso según el navegador: ${perms}.`;
     }
   }
 
