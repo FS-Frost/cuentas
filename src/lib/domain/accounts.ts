@@ -18,6 +18,7 @@ import {
   validateName,
 } from "./naming";
 import { noteKey, readMetadata, updateMetadata } from "./metadata";
+import { dueDateFor, type DueItem } from "../reminders";
 import type {
   FileInfo,
   MonthInfo,
@@ -248,12 +249,18 @@ export async function renameEntry(fs: Fs, target: TargetRef, newName: string): P
   }
   await renameWithFallback(fs, from, name);
 
-  // Migración de notas.
+  // Migración de notas (y del día de pago, para servicios).
   if (target.kind === "service") {
     await migrateNotes(fs, (key) => {
       const oldPrefix = `${target.period}/${target.monthNN}/${target.service}`;
       if (key === oldPrefix) return `${target.period}/${target.monthNN}/${name}`;
       return null;
+    });
+    // El día de pago es por carpeta y vale para todos los meses: se COPIA al
+    // nombre nuevo (los otros meses siguen usando el nombre viejo).
+    await updateMetadata(fs, (m) => {
+      const day = m.dueDays[target.service];
+      if (day !== undefined && m.dueDays[name] === undefined) m.dueDays[name] = day;
     });
   } else if (target.kind === "period") {
     await migrateNotes(fs, (key) => {
@@ -405,6 +412,56 @@ export async function listPending(
 // --------------------------------------------------------------------------
 // Recurrentes (metadata) + notas — envoltorios sobre metadata.ts
 // --------------------------------------------------------------------------
+
+// --------------------------------------------------------------------------
+// Día de pago y recordatorios
+// --------------------------------------------------------------------------
+
+export async function getDueDays(fs: Fs): Promise<Record<string, number>> {
+  return (await readMetadata(fs)).dueDays;
+}
+
+/** Fija (1-31) o quita (null) el día de pago de un servicio (por carpeta). */
+export async function setDueDay(fs: Fs, folder: string, day: number | null): Promise<void> {
+  if (day !== null && !(Number.isInteger(day) && day >= 1 && day <= 31)) {
+    throw new Error("El día de pago debe ser un número entre 1 y 31.");
+  }
+  await updateMetadata(fs, (m) => {
+    if (day === null) delete m.dueDays[folder];
+    else m.dueDays[folder] = day;
+  });
+}
+
+/**
+ * Todas las instancias sin pagar con día de pago, en todos los años (incluidas
+ * las futuras): la copia que usa el service worker con la app cerrada.
+ */
+export async function listDueSnapshot(
+  fs: Fs,
+  onPeriod?: (period: string) => void,
+): Promise<DueItem[]> {
+  const dueDays = await getDueDays(fs);
+  if (Object.keys(dueDays).length === 0) return [];
+  const items: DueItem[] = [];
+  for (const period of await listPeriods(fs)) {
+    onPeriod?.(period);
+    for (const month of await listMonths(fs, period)) {
+      for (const svc of await listServices(fs, period, month.nn)) {
+        const day = dueDays[svc.folder];
+        if (svc.paid || day === undefined) continue;
+        items.push({
+          period,
+          monthNN: month.nn,
+          folder: svc.folder,
+          nombre: svc.nombre,
+          categoria: svc.categoria,
+          due: dueDateFor(period, month.nn, day),
+        });
+      }
+    }
+  }
+  return items;
+}
 
 export async function getRecurring(fs: Fs): Promise<RecurringService[]> {
   return (await readMetadata(fs)).recurringServices;

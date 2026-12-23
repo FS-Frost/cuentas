@@ -114,6 +114,14 @@ export const api = {
     items: await accounts.listPending(fs(), period, onMonth),
   }),
 
+  // ---- Día de pago y recordatorios ----
+  getDueDays: async () => ({ dueDays: await accounts.getDueDays(fs()) }),
+  setDueDay: ({ folder, day }: { folder: string; day: number | null }) =>
+    op(() => accounts.setDueDay(fs(), folder, day)),
+  listDueSnapshot: async ({ onPeriod }: { onPeriod?: (period: string) => void } = {}) => ({
+    items: await accounts.listDueSnapshot(fs(), onPeriod),
+  }),
+
   // ---- Notas ----
   getNotes: async ({ period, monthNN, service }: Svc) => ({
     notes: await accounts.getNotes(fs(), period, monthNN, service),

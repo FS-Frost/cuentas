@@ -38,6 +38,12 @@ API: **tus archivos nunca salen de tu equipo** (el sitio es estático, sin backe
 - PDF e imágenes se abren en una **pestaña nueva** con el visor del navegador; otros
   archivos se descargan.
 - Notas por servicio (guardadas en `.cuentas.json` en la raíz).
+- **Día de pago** por servicio (1-31, vale para todos los meses; en el panel del servicio o en
+  Recurrentes). El día que vence y cada día siguiente hasta subir el comprobante:
+  notificación de Windows (una por día, agrupada), número en el ícono de la app, banner y
+  pestaña **Vencidas** (de cualquier año). Con la PWA instalada también avisa con la app
+  cerrada (Periodic Background Sync: aprox. una vez al día, cuando el navegador decida, y
+  con los datos de la última vez que abriste la app). Se activa o apaga en el menú `⋯`.
 - Servicios recurrentes (plantilla) + "Aplicar plantilla" y "Copiar mes anterior".
 - El mes se ve como tabla (Estado · Tipo · Servicio · Comprobantes) con filtro por columna
   (texto sin mayúsculas ni tildes, o selección) y orden por columna; los filtros se

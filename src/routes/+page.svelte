@@ -5,6 +5,8 @@
   import TopBar from "$lib/components/TopBar.svelte";
   import Dashboard from "$lib/components/Dashboard.svelte";
   import PendingPanel from "$lib/components/PendingPanel.svelte";
+  import OverduePanel from "$lib/components/OverduePanel.svelte";
+  import { notifications } from "$lib/notifications.svelte";
   import RecurringSettings from "$lib/components/RecurringSettings.svelte";
   import ServicePanel from "$lib/components/ServicePanel.svelte";
   import Toasts from "$lib/components/Toasts.svelte";
@@ -26,6 +28,12 @@
 
   function openService(s: ServiceInfo) {
     selected = s;
+  }
+
+  /** Desde Vencidas: puede ser de otro año. */
+  async function gotoOverdue(period: string, monthNN: string, folder: string) {
+    if (period !== app.period) await app.setPeriod(period);
+    await gotoService(monthNN, folder);
   }
 
   async function gotoService(monthNN: string, folder: string) {
@@ -103,6 +111,16 @@
       onDeletePeriod={openDeletePeriod}
     />
 
+    {#if app.overdue.length > 0 && app.view !== "overdue"}
+      <div class="flex items-center justify-between gap-3 border-b border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-4 py-2 text-sm text-red-800 dark:text-red-200" role="alert">
+        <span>
+          <strong>{app.overdue.length} {app.overdue.length === 1 ? "cuenta vencida" : "cuentas vencidas"}</strong>
+          · la más atrasada: {app.overdue[0].nombre} ({app.overdue[0].monthNN}/{app.overdue[0].period})
+        </span>
+        <button class="rounded-md bg-red-600 px-3 py-1 font-medium text-white hover:bg-red-700" onclick={() => (app.view = "overdue")}>Ver</button>
+      </div>
+    {/if}
+
     <main class="flex-1 overflow-y-auto">
       {#if app.periods.length === 0}
         <div class="flex flex-col items-center gap-3 p-16 text-center text-slate-400 dark:text-slate-500">
@@ -117,6 +135,8 @@
         <Dashboard onOpenService={openService} onNewService={() => (showNewService = true)} />
       {:else if app.view === "pending"}
         <PendingPanel onGoto={gotoService} />
+      {:else if app.view === "overdue"}
+        <OverduePanel onGoto={gotoOverdue} />
       {:else if app.view === "recurring"}
         <RecurringSettings />
       {/if}
@@ -222,6 +242,23 @@
       <button class="rounded-md bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700" onclick={submitNewService}>Crear</button>
     {/snippet}
   </Modal>
+{/if}
+
+<!-- Tras el primer día de pago: invitar a activar recordatorios (pide permiso con el clic) -->
+{#if app.offerNotifications}
+  <ConfirmModal
+    title="¿Activar recordatorios?"
+    message="Te avisaremos con una notificación de Windows el día de pago y cada día siguiente hasta que subas el comprobante. Con la app instalada, también con la app cerrada (aprox. una vez al día). Puedes cambiarlo en el menú ⋯."
+    confirmLabel="Activar"
+    cancelLabel="Ahora no"
+    onConfirm={async () => {
+      app.offerNotifications = false;
+      await notifications.enable();
+      // Aviso inmediato con lo que ya esté vencido.
+      await app.reload();
+    }}
+    onCancel={() => (app.offerNotifications = false)}
+  />
 {/if}
 
 <!-- Navegar con ‹ › hacia un año que no existe -->

@@ -7,6 +7,10 @@ import * as rootStore from "./root";
 import { pushToast } from "./toast.svelte";
 import { SvelteSet } from "svelte/reactivity";
 import type { Filters, SortState } from "./table";
+import { isoDay, overdueFrom, type DueItem, type OverdueItem } from "./reminders";
+import { KV, kvSet } from "./kv";
+import { notifyDaily, setBadge, type Snapshot } from "./notifyDaily";
+import { notifications, swRegistration } from "./notifications.svelte";
 import type {
   MonthInfo,
   MonthSummary,
@@ -28,7 +32,10 @@ const FOCUS_REFRESH_MIN_MS = 1000;
 // cada 5 min; el mes visible se relee siempre.
 const PENDING_REFRESH_MIN_MS = 5 * 60_000;
 
-export type ViewMode = "dashboard" | "pending" | "recurring";
+export type ViewMode = "dashboard" | "pending" | "overdue" | "recurring";
+
+// Cada cuánto se revisa, con la app abierta, si cambió el día (para el aviso diario).
+const DAY_CHECK_MS = 10 * 60_000;
 
 const MONTH_NAMES = [
   "Enero",
@@ -99,6 +106,19 @@ class AppStore {
   /** Filtros/orden de la tabla de Pendientes del año (independientes del mes). */
   pendingFilters = $state<Filters>({});
   pendingSort = $state<SortState>(null);
+  /** Filtros/orden de la tabla de Vencidas. */
+  overdueFilters = $state<Filters>({});
+  overdueSort = $state<SortState>(null);
+
+  /** Día de pago por carpeta de servicio (de .cuentas.json). */
+  dueDays = $state<Record<string, number>>({});
+  /** Instancias sin pagar con día de pago (todos los años); base de las vencidas. */
+  dueItems = $state<DueItem[]>([]);
+  /** Vencidas a hoy (incluye las que vencen hoy), la más atrasada primero. */
+  overdue = $state<OverdueItem[]>([]);
+  /** Mostrar la invitación a activar recordatorios (tras el primer día de pago). */
+  offerNotifications = $state(false);
+  private lastDayChecked = isoDay(new Date());
 
   get monthName(): string {
     return MONTH_NAMES[parseInt(this.monthNN, 10) - 1] ?? "";
@@ -112,6 +132,7 @@ class AppStore {
 
   async init(): Promise<void> {
     this.loading = true;
+    void notifications.init();
     try {
       const state = await rootStore.loadRoot((step) => (this.loadingStep = step));
       this.rootStatus = state.status;
@@ -136,6 +157,23 @@ class AppStore {
     };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onFocus);
+
+    // Con la app abierta, al cambiar el día se recalculan las vencidas y se avisa.
+    setInterval(() => {
+      const today = isoDay(new Date());
+      if (today === this.lastDayChecked) return;
+      this.lastDayChecked = today;
+      void this.publishReminders(false);
+    }, DAY_CHECK_MS);
+
+    // Clic en la notificación con la app ya abierta (ver service-worker.ts).
+    navigator.serviceWorker?.addEventListener("message", (e) => {
+      if ((e.data as { type?: string } | null)?.type === "open-overdue") this.view = "overdue";
+    });
+    // Clic en la notificación con la app cerrada: se abre con ?view=overdue.
+    if (new URLSearchParams(location.search).get("view") === "overdue" && this.overdue.length) {
+      this.view = "overdue";
+    }
   }
 
   private async useRoot(handle: FileSystemDirectoryHandle): Promise<void> {
@@ -273,6 +311,52 @@ class AppStore {
       return;
     }
     await Promise.all([this.refreshMonth(), this.refreshPending(showProgress)]);
+    await this.refreshReminders(showProgress);
+  }
+
+  /**
+   * Relee días de pago y vencidas de todos los años, guarda la copia para el
+   * worker y publica contador + notificación del día.
+   */
+  private async refreshReminders(showProgress = false): Promise<void> {
+    const { dueDays } = await api.getDueDays();
+    this.dueDays = dueDays;
+    const { items } = await api.listDueSnapshot({
+      onPeriod: showProgress ? (p) => (this.loadingStep = `Revisando vencimientos de ${p}…`) : undefined,
+    });
+    this.dueItems = items;
+    const snapshot: Snapshot = { items: $state.snapshot(items), savedAt: isoDay(new Date()) };
+    await kvSet(KV.snapshot, snapshot).catch(() => {});
+    await this.publishReminders(false);
+  }
+
+  /** Vencidas a hoy desde `dueItems` + contador del ícono + notificación diaria. */
+  private async publishReminders(fromSnapshot: boolean): Promise<void> {
+    this.overdue = overdueFrom(this.dueItems, isoDay(new Date()));
+    const reg = await swRegistration();
+    if (!reg) {
+      await setBadge(navigator, this.overdue.length);
+      return;
+    }
+    await notifyDaily({
+      registration: reg,
+      nav: navigator,
+      snapshot: { items: $state.snapshot(this.dueItems), savedAt: isoDay(new Date()) },
+      fromSnapshot,
+    }).catch(() => {});
+  }
+
+  /** Fija o quita el día de pago de un servicio (todas sus instancias). */
+  async setDueDay(folder: string, day: number | null): Promise<boolean> {
+    const hadAny = Object.keys(this.dueDays).length > 0;
+    const res = await api.setDueDay({ folder, day });
+    if (!res.ok) {
+      pushToast(res.error ?? "No se pudo guardar el día de pago.", "error");
+      return false;
+    }
+    await this.refreshReminders();
+    if (!hadAny && day !== null && notifications.status === "default") this.offerNotifications = true;
+    return true;
   }
 
   /** Solo el mes visible (una carpeta): servicios y resumen. */
@@ -310,6 +394,7 @@ class AppStore {
       this.refreshTick += 1;
       if (Date.now() - this.lastPendingAt >= PENDING_REFRESH_MIN_MS) {
         await this.refreshPending();
+        await this.refreshReminders();
         this.pendingTick += 1;
       }
     } catch (e) {

@@ -33,7 +33,7 @@ Todo corre en el navegador; no hay backend. Capas:
 - **`src/lib/domain/`** — lógica pura de dominio.
   - `accounts.ts` — listar/crear periodos-meses-servicios-archivos, importar, renombrar, borrar, plantilla de recurrentes, copiar mes anterior, pendientes. Recibe un `Fs` como primer parámetro; no sabe de navegador ni de node.
   - `naming.ts` — parseo/formato tolerante de nombres de mes (`NN. Nombre`), categoría de servicio (prefijo `[X]`), validación de nombres y colisiones de archivos. Puro.
-  - `metadata.ts` — lectura/escritura de `.cuentas.json` (notas + recurrentes) con read-modify-write.
+  - `metadata.ts` — lectura/escritura de `.cuentas.json` (notas, recurrentes y `dueDays`: día de pago 1-31 por carpeta de servicio, válido para todos los meses) con read-modify-write. Al renombrar un servicio el día se **copia** al nombre nuevo (los otros meses siguen con el viejo).
   - `types.ts` — modelos (`ServiceInfo`, `TargetRef`, `OpResult`, etc.).
 - **`src/lib/fs/`** — abstracción de filesystem.
   - `port.ts` — interfaz `Fs` (rutas como arrays de segmentos relativos a la raíz) y `renameWithFallback` (intenta `move()` nativo; si no existe o falla, copia recursiva + borrado).
@@ -46,6 +46,13 @@ Todo corre en el navegador; no hay backend. Capas:
 - **`src/lib/openFile.ts`** — abrir comprobantes: PDF/imagen en pestaña nueva (blob con MIME por extensión; la pestaña se abre antes del `await` para no perder el gesto del usuario), el resto se descarga.
 - **`src/lib/components/`** — un componente por vista/panel. `TopBar` = una fila (navegador `‹ Mes Año ›` con grilla de meses, menú `Año ▾` con años/nuevo/renombrar/eliminar, pendientes, menú `⋯` con tema/recargar/carpeta/GitHub/versión) + fila de pestañas. Acciones secundarias van al `⋯`, no a la barra. Menús con `Menu.svelte` (cierra con clic fuera y Escape).
   - El mes (`Dashboard`) y los Pendientes del año (`PendingPanel`) se muestran como **tablas** con `ServiceTable.svelte`: filtro por columna en el encabezado (selección o texto) y orden con clic en el encabezado (asc → desc → por defecto). La lógica pura (`normalize` sin mayúsculas ni tildes, `applyFilters`, `sortRows`, `NONE` = «Sin categoría») vive en `src/lib/table.ts` y se testea en `tests/table.test.ts`. Los filtros viven en el store (`monthFilters`/`pendingFilters`) y se mantienen al cambiar de mes. No hay búsqueda global ni vista Buscar: filtrar es por tabla.
+- **Recordatorios de pago:**
+  - `src/lib/reminders.ts` — cálculo puro compartido por página y worker: `dueDateFor` (días 29-31 se ajustan al fin de mes), `overdueFrom` (vencida = sin pagar con fecha `<= hoy`, cualquier año), `notificationText`. Tests en `tests/reminders.test.ts`.
+  - `accounts.listDueSnapshot` recorre todos los años y arma la **copia** (`DueItem[]`, sin notas ni archivos) que el store guarda en IndexedDB (`src/lib/kv.ts`, misma base `cuentas`/`kv` que `root.ts`).
+  - `src/lib/notifyDaily.ts` — contador del ícono (`setAppBadge`) + **una** notificación agrupada por día (tag fijo, último día en `reminders.lastNotified`). La usan el store (al cargar, al editar y al cambiar el día con la app abierta) y el worker.
+  - `src/service-worker.ts` — `periodicsync` (tag `cuentas-vencidas`, PWA instalada) usa **solo la copia**: el worker **nunca** lee la carpeta. `notificationclick` enfoca la app (mensaje `open-overdue`) o abre `?view=overdue`.
+  - `src/lib/notifications.svelte.ts` — permiso (se pide al poner el primer día de pago, nunca al abrir), interruptor del menú `⋯` y registro de Periodic Sync (`serviceWorker.ready` con límite de tiempo). Sin servidor ni Web Push: los datos no salen del equipo.
+  - UI: campo «Día de pago» en `ServicePanel` y en `RecurringSettings`; columna «Vence» en la tabla del mes; banner y pestaña **Vencidas** (`OverduePanel`) solo si hay vencidas.
 - **`src/lib/version.ts`** — commit y fecha del build (`__BUILD_SHA__`/`__BUILD_TIME__` vía `define` en `vite.config.ts`; `GITHUB_SHA` en CI, "dev" en local), visibles en el menú `⋯`.
 - **`src/routes/`** — una sola ruta (`+page.svelte`), `prerender = true`, `ssr = false`.
 - **`src/service-worker.ts`** — cachea el build por `version` para abrir offline. Solo `_app/immutable/*` (con hash) se sirve caché-primero; el HTML y el resto van **red-primero** (`no-cache`) con la caché como respaldo offline. Nunca servir el HTML caché-primero: queda pegado y la app no se actualiza. El precache del `install` usa `cache: "reload"` (GitHub Pages manda `max-age=600`).

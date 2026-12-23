@@ -5,6 +5,14 @@
   import Icon from "./Icon.svelte";
   import ConfirmModal from "./ConfirmModal.svelte";
   import { applyFilters, hasActiveFilters, NONE, type Column } from "../table";
+  import { daysBetween, dueDateFor, isoDay, lateLabel } from "../reminders";
+
+  /** Atraso (días) de un servicio sin pagar con día de pago; null si no aplica. */
+  function lateness(s: ServiceInfo): number | null {
+    const day = app.dueDays[s.folder];
+    if (day === undefined || s.paid) return null;
+    return daysBetween(dueDateFor(app.period, app.monthNN, day), isoDay(new Date()));
+  }
 
   let {
     onOpenService,
@@ -35,6 +43,12 @@
       filter: "text",
       text: (s) => `${s.categoria ?? ""} ${s.nombre}`,
       sort: (s) => s.nombre,
+    },
+    {
+      key: "vence",
+      label: "Vence",
+      // Sin día de pago al final del orden.
+      sort: (s) => app.dueDays[s.folder] ?? 99,
     },
     { key: "comprobantes", label: "Comprobantes", sort: (s) => s.fileCount },
   ];
@@ -136,6 +150,15 @@
           {/if}
         {:else if col.key === "servicio"}
           <span class="font-medium text-slate-800 dark:text-slate-100">{s.nombre}</span>
+        {:else if col.key === "vence"}
+          {@const late = lateness(s)}
+          {#if app.dueDays[s.folder] === undefined}
+            <span class="text-slate-400 dark:text-slate-500">—</span>
+          {:else if late !== null && late >= 0}
+            <span class="font-semibold text-red-700 dark:text-red-300">{lateLabel(late)}</span>
+          {:else}
+            <span class="text-slate-500 dark:text-slate-400">día {app.dueDays[s.folder]}</span>
+          {/if}
         {:else}
           <span class="tabular-nums text-slate-500 dark:text-slate-400">{s.fileCount}</span>
         {/if}

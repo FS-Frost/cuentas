@@ -88,6 +88,24 @@
     if (error) pushToast(error, "error");
   }
 
+  // Día de pago (vale para este servicio en todos los meses).
+  const dueDay = $derived(app.dueDays[service.folder] ?? null);
+
+  async function onDueDayChange(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const raw = input.value.trim();
+    const day = raw === "" ? null : Number(raw);
+    if (day !== null && !(Number.isInteger(day) && day >= 1 && day <= 31)) {
+      pushToast("El día de pago debe ser un número entre 1 y 31.", "error");
+      input.value = dueDay === null ? "" : String(dueDay);
+      return;
+    }
+    if (day === dueDay) return;
+    if (await app.setDueDay(service.folder, day)) {
+      pushToast(day === null ? "Día de pago quitado." : `Día de pago: ${day} de cada mes.`, "success");
+    }
+  }
+
   async function saveNotes() {
     const res = await api.setNotes({ ...coords, notes });
     if (res.ok) {
@@ -265,8 +283,24 @@
       {/if}
     </div>
 
+    <!-- Día de pago -->
+    <div class="flex items-center gap-3 border-t border-slate-100 dark:border-slate-800 px-4 pt-4">
+      <label class="text-xs font-medium text-slate-500 dark:text-slate-400" for="due-day">Día de pago</label>
+      <input
+        id="due-day"
+        class="w-20 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-1 text-sm"
+        type="number"
+        min="1"
+        max="31"
+        placeholder="—"
+        value={dueDay ?? ""}
+        onchange={onDueDayChange}
+      />
+      <span class="text-xs text-slate-400 dark:text-slate-500">de cada mes · vacío = sin recordatorio</span>
+    </div>
+
     <!-- Notas -->
-    <div class="border-t border-slate-100 dark:border-slate-800 p-4">
+    <div class="p-4">
       <label class="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400" for="notes">Notas</label>
       <textarea
         id="notes"

@@ -4,6 +4,15 @@
   import { BUILD_DATE, BUILD_SHORT, BUILD_URL } from "../version";
   import Icon from "./Icon.svelte";
   import Menu from "./Menu.svelte";
+  import { notifications } from "../notifications.svelte";
+
+  const NOTIFY_LABEL: Record<string, string> = {
+    on: "activadas",
+    off: "desactivadas",
+    default: "desactivadas",
+    denied: "bloqueadas por el navegador",
+    unsupported: "no disponibles",
+  };
 
   let {
     onNewPeriod,
@@ -25,11 +34,15 @@
     { value: "dark", label: "Oscuro" },
   ];
 
-  const tabs = [
+  // La pestaña Vencidas solo aparece si hay vencidas (o si está abierta).
+  const tabs = $derived([
     { view: "dashboard", label: "Mes" },
     { view: "pending", label: "Pendientes" },
+    ...(app.overdue.length > 0 || app.view === "overdue"
+      ? [{ view: "overdue", label: `Vencidas (${app.overdue.length})` } as const]
+      : []),
     { view: "recurring", label: "Recurrentes" },
-  ] as const;
+  ] as const);
 
   const itemClass =
     "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800";
@@ -154,6 +167,23 @@
           </button>
         {/each}
         <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
+        <button
+          class={itemClass}
+          role="menuitemcheckbox"
+          aria-checked={notifications.status === "on"}
+          disabled={notifications.status === "denied" || notifications.status === "unsupported"}
+          onclick={() => void (notifications.status === "on" ? notifications.disable() : notifications.enable())}
+        >
+          <span class="w-4">{#if notifications.status === "on"}<Icon name="check" class="h-4 w-4" />{/if}</span>
+          <span class="min-w-0 flex-1">
+            Recordatorios de pago
+            <span class="block text-xs text-slate-400 dark:text-slate-500">
+              {NOTIFY_LABEL[notifications.status]}
+              {#if notifications.status === "on"}· {notifications.background === "periodic" ? "también con la app cerrada" : "solo con la app abierta"}{/if}
+            </span>
+          </span>
+        </button>
+        <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
         <button class={itemClass} role="menuitem" onclick={() => { close(); void app.reload(); }}>
           <Icon name="refresh" class="h-4 w-4" />Recargar desde disco
         </button>
@@ -188,7 +218,7 @@
           : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}"
         aria-current={app.view === t.view ? "page" : undefined}
         onclick={() => (app.view = t.view)}
-      >{t.label}</button>
+      ><span class={t.view === "overdue" ? "text-red-600 dark:text-red-400" : ""}>{t.label}</span></button>
     {/each}
   </nav>
 </header>

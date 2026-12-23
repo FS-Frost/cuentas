@@ -1,5 +1,6 @@
 // Lectura/escritura del archivo .cuentas.json en la raíz.
-// Solo guarda lo que NO vive en el filesystem: notas y la plantilla de recurrentes.
+// Solo guarda lo que NO vive en el filesystem: notas, plantilla de recurrentes y
+// día de pago por servicio.
 // El estado pagado/pendiente se deriva de la presencia de comprobantes, no se guarda.
 
 import type { Fs } from "../fs/port";
@@ -9,16 +10,28 @@ export interface Metadata {
   version: number;
   recurringServices: RecurringService[];
   notes: Record<string, string>; // clave "<period>/<NN>/<serviceFolder>" -> nota
+  /** Día de pago (1-31) por carpeta de servicio; vale para todos los meses. */
+  dueDays: Record<string, number>;
 }
 
 export const META_FILE = ".cuentas.json";
 
 function emptyMetadata(): Metadata {
-  return { version: 1, recurringServices: [], notes: {} };
+  return { version: 1, recurringServices: [], notes: {}, dueDays: {} };
 }
 
 export function noteKey(period: string, monthNN: string, service: string): string {
   return `${period}/${monthNN}/${service}`;
+}
+
+/** Descarta valores que no sean días 1-31 (archivo editado a mano o corrupto). */
+function cleanDueDays(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== "object") return {};
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 31) out[k] = v;
+  }
+  return out;
 }
 
 export async function readMetadata(fs: Fs): Promise<Metadata> {
@@ -31,6 +44,7 @@ export async function readMetadata(fs: Fs): Promise<Metadata> {
         ? parsed.recurringServices
         : [],
       notes: parsed.notes && typeof parsed.notes === "object" ? parsed.notes : {},
+      dueDays: cleanDueDays(parsed.dueDays),
     };
   } catch {
     return emptyMetadata();

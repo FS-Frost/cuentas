@@ -17,6 +17,9 @@
 //   del deploy anterior.
 
 import { build, files, prerendered, version } from "$service-worker";
+import { KV, kvGet } from "$lib/kv";
+import { notifyDaily, type Snapshot } from "$lib/notifyDaily";
+import { PERIODIC_SYNC_TAG } from "$lib/reminders";
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
@@ -81,6 +84,46 @@ sw.addEventListener("fetch", (event) => {
           (req.mode === "navigate" ? await cache.match(indexPath()) : undefined);
         if (hit) return hit;
         throw err;
+      }
+    })(),
+  );
+});
+
+// --------------------------------------------------------------------------
+// Recordatorios con la app cerrada (Periodic Background Sync, PWA instalada).
+// El worker NUNCA lee la carpeta: usa la copia que guardó la app (IndexedDB).
+// --------------------------------------------------------------------------
+
+sw.addEventListener("periodicsync", (event) => {
+  const e = event as ExtendableEvent & { tag?: string };
+  if (e.tag !== PERIODIC_SYNC_TAG) return;
+  e.waitUntil(
+    (async () => {
+      const snapshot = await kvGet<Snapshot>(KV.snapshot);
+      if (!snapshot) return;
+      await notifyDaily({
+        registration: sw.registration,
+        nav: sw.navigator as unknown as Parameters<typeof notifyDaily>[0]["nav"],
+        snapshot,
+        fromSnapshot: true,
+      });
+    })(),
+  );
+});
+
+// Clic en la notificación: enfoca la app abierta (y le pide ir a Vencidas) o la abre.
+sw.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const scope = sw.registration.scope;
+      const wins = await sw.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const open = wins.find((c) => c.url.startsWith(scope));
+      if (open) {
+        open.postMessage({ type: "open-overdue" });
+        await open.focus();
+      } else {
+        await sw.clients.openWindow(`${scope}?view=overdue`);
       }
     })(),
   );
