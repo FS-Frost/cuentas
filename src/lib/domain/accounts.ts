@@ -113,6 +113,19 @@ export async function inspectRoot(fs: Fs, rootName: string): Promise<RootInspect
   return { periods, looksLikeYear, otherEntries };
 }
 
+/**
+ * Año a mostrar al abrir: el año en curso si existe; si no, el más reciente que
+ * no sea futuro; si todos son futuros, el más próximo. `periods` viene
+ * ordenado descendente (listPeriods). null si no hay periodos.
+ */
+export function defaultPeriod(periods: string[], currentYear: string): string | null {
+  if (periods.length === 0) return null;
+  if (periods.includes(currentYear)) return currentYear;
+  const past = periods.filter((p) => p < currentYear);
+  if (past.length) return past[0];
+  return periods[periods.length - 1];
+}
+
 export async function listMonths(_fs: Fs, _period: string): Promise<MonthInfo[]> {
   // Siempre devolvemos los 12 meses; el frontend indica cuáles existen por su contenido.
   return allMonthFolders().map((folder) => {

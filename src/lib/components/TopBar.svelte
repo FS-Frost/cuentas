@@ -183,6 +183,18 @@
             </span>
           </span>
         </button>
+        {#if notifications.status === "denied"}
+          <!-- El navegador no deja volver a pedir el permiso: hay que desbloquearlo a mano. -->
+          <div class="mx-2.5 mb-1 rounded-md bg-amber-50 dark:bg-amber-950/40 p-2 text-xs text-amber-800 dark:text-amber-200">
+            <p class="mb-1 font-medium">Para desbloquearlas:</p>
+            <ol class="list-decimal space-y-0.5 pl-4">
+              <li>App instalada: menú <strong>…</strong> de la ventana → Configuración de la aplicación → Notificaciones: <strong>Permitir</strong>.</li>
+              <li>O en Edge: <code class="select-all">edge://settings/content/notifications</code> → quita este sitio de «Bloquear».</li>
+              <li>En Windows: Configuración → Sistema → Notificaciones → activa Microsoft Edge y Cuentas.</li>
+            </ol>
+            <p class="mt-1">Al volver a la app se detecta solo.</p>
+          </div>
+        {/if}
         <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
         <button class={itemClass} role="menuitem" onclick={() => { close(); void app.reload(); }}>
           <Icon name="refresh" class="h-4 w-4" />Recargar desde disco

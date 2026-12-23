@@ -2,7 +2,7 @@
 
 import { api, setFs } from "./api";
 import { browserFs } from "./fs/browser";
-import { createPeriod, inspectRoot, previousMonth } from "./domain/accounts";
+import { createPeriod, defaultPeriod, inspectRoot, previousMonth } from "./domain/accounts";
 import * as rootStore from "./root";
 import { pushToast } from "./toast.svelte";
 import { SvelteSet } from "svelte/reactivity";
@@ -153,6 +153,8 @@ class AppStore {
       const now = Date.now();
       if (now - this.lastFocusRefresh < FOCUS_REFRESH_MIN_MS) return;
       this.lastFocusRefresh = now;
+      // Si desbloqueó las notificaciones en la configuración, se refleja al volver.
+      void notifications.init();
       void this.refreshOnFocus();
     };
     window.addEventListener("focus", onFocus);
@@ -293,7 +295,9 @@ class AppStore {
     this.periods = periods;
     this.recurring = recurring;
     if (periods.length && !periods.includes(this.period)) {
-      this.period = periods[0];
+      // Al abrir (o si el año elegido desapareció): el año en curso, no el más
+      // reciente; con 2027 ya creado, abrir en Dic 2027 estando en Dic 2026 confunde.
+      this.period = defaultPeriod(periods, String(new Date().getFullYear())) ?? periods[0];
     }
     if (this.period) {
       const { months } = await api.listMonths({ period: this.period });

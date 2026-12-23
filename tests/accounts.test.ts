@@ -332,6 +332,15 @@ describe("inspectRoot", () => {
   });
 });
 
+describe("defaultPeriod", () => {
+  test("año en curso si existe; si no, el pasado más reciente; si todo es futuro, el más próximo", () => {
+    expect(accounts.defaultPeriod(["2027", "2026", "2025"], "2026")).toBe("2026");
+    expect(accounts.defaultPeriod(["2028", "2025", "2024"], "2026")).toBe("2025");
+    expect(accounts.defaultPeriod(["2029", "2028"], "2026")).toBe("2028");
+    expect(accounts.defaultPeriod([], "2026")).toBeNull();
+  });
+});
+
 describe("previousMonth", () => {
   test("mes anterior, cruzando de año en enero", () => {
     expect(accounts.previousMonth("2027", "01")).toEqual({ period: "2026", monthNN: "12" });
