@@ -246,7 +246,7 @@
 {#if app.offerNotifications}
   <ConfirmModal
     title="¿Activar recordatorios?"
-    message="Te avisaremos con una notificación de Windows el día de pago y cada día siguiente hasta que subas el comprobante. Con la app instalada, también con la app cerrada (aprox. una vez al día). Puedes cambiarlo en el menú ⋯."
+    message="Te avisaremos con una notificación de Windows el día de pago y cada día siguiente hasta que subas el comprobante. Con la app instalada, también con la app cerrada (aprox. una vez al día). Puedes cambiarlo en Configuración (⚙)."
     confirmLabel="Activar"
     cancelLabel="Ahora no"
     onConfirm={async () => {

@@ -189,32 +189,34 @@ class AppStore {
    * - "new": empezar desde cero; se crea el año actual con sus 12 meses.
    * La carpeta se valida antes de guardarse (ver accounts.inspectRoot).
    */
-  async pickRoot(mode: StartMode = "existing"): Promise<void> {
+  async pickRoot(mode: StartMode = "existing"): Promise<boolean> {
     this.rootWarning = null;
     try {
       const handle = await rootStore.chooseFolder();
-      if (!handle) return;
+      if (!handle) return false;
       const info = await inspectRoot(browserFs(handle), handle.name);
 
       if (info.looksLikeYear) {
         const msg = `«${handle.name}» parece la carpeta de un año, no la carpeta raíz. Elige la carpeta que contiene los años (ej. la que tiene «2025», «2026»…).`;
         this.rootWarning = msg;
         if (this.rootStatus === "ready") pushToast(msg, "error");
-        return;
+        return false;
       }
 
       if (mode === "new" && info.periods.length === 0 && info.otherEntries > 0) {
         // Onboarding muestra la confirmación (ver confirmStart / cancelStart).
         this.pendingStart = { handle, otherEntries: info.otherEntries };
-        return;
+        return false;
       }
 
       await this.commitRoot(handle, mode === "new" && info.periods.length === 0);
       if (mode === "new" && info.periods.length > 0) {
         pushToast("Esta carpeta ya tenía periodos; se abrió tal cual.", "info");
       }
+      return true;
     } catch (e) {
       pushToast(e instanceof Error ? e.message : "No se pudo abrir la carpeta.", "error");
+      return false;
     }
   }
 

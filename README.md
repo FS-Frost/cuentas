@@ -44,7 +44,7 @@ API: **tus archivos nunca salen de tu equipo** (el sitio es estático, sin backe
   notificación de Windows (una por día, agrupada), número en el ícono de la app, banner y
   pestaña **Vencidas** (de cualquier año). Con la PWA instalada también avisa con la app
   cerrada (Periodic Background Sync: aprox. una vez al día, cuando el navegador decida, y
-  con los datos de la última vez que abriste la app). Se activa o apaga en el menú `⋯`.
+  con los datos de la última vez que abriste la app). Se activa o apaga en Configuración (⚙), que también permite enviar una notificación de prueba.
 - Servicios recurrentes (plantilla) en tabla, con día de pago; se agregan con «+ Recurrente»
   o desde el panel de un servicio («+ Agregar a recurrentes»). "Aplicar plantilla" y
   "Copiar mes anterior" crean las carpetas que falten en un mes.
@@ -56,8 +56,8 @@ API: **tus archivos nunca salen de tu equipo** (el sitio es estático, sin backe
 - Refresco al volver a la ventana y botón Recargar (para cambios hechos desde el
   Explorador o la nube).
 - Instalable y usable sin conexión; avisa cuando hay una versión nueva ("Recargar").
-- Tema Sistema / Claro / Oscuro en el menú `⋯` (por defecto sigue a Windows). El mismo
-  menú muestra la versión instalada.
+- Tema Sistema / Claro / Oscuro en Configuración (⚙; por defecto sigue a Windows). Ahí también
+  se ve la versión instalada.
 
 ### Diferencias con la antigua app de escritorio
 

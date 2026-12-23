@@ -1,31 +1,10 @@
 <script lang="ts">
-  import { app, GITHUB_URL, MONTH_NAMES, pad2 } from "../store.svelte";
-  import { theme, type ThemePref } from "../theme.svelte";
-  import { BUILD_DATE, BUILD_SHORT, BUILD_URL } from "../version";
+  import { app, MONTH_NAMES, pad2 } from "../store.svelte";
   import Icon from "./Icon.svelte";
   import Menu from "./Menu.svelte";
-  import { notifications } from "../notifications.svelte";
+  import SettingsModal from "./SettingsModal.svelte";
 
-  // Edge no deja abrir edge:// desde una página: se copia para pegarla en la barra.
-  const NOTIFY_SETTINGS_URL = "edge://settings/content/notifications";
-  let copied = $state(false);
-  async function copySettingsUrl() {
-    try {
-      await navigator.clipboard.writeText(NOTIFY_SETTINGS_URL);
-      copied = true;
-      setTimeout(() => (copied = false), 2000);
-    } catch {
-      /* sin portapapeles: la dirección queda visible para copiarla a mano */
-    }
-  }
-
-  const NOTIFY_LABEL: Record<string, string> = {
-    on: "activadas",
-    off: "desactivadas",
-    default: "desactivadas",
-    denied: "bloqueadas por el navegador",
-    unsupported: "no disponibles",
-  };
+  let showSettings = $state(false);
 
   let {
     onNewPeriod,
@@ -40,12 +19,6 @@
   const now = new Date();
   const todayYear = String(now.getFullYear());
   const todayMonth = pad2(now.getMonth() + 1);
-
-  const THEMES: { value: ThemePref; label: string }[] = [
-    { value: "system", label: "Sistema" },
-    { value: "light", label: "Claro" },
-    { value: "dark", label: "Oscuro" },
-  ];
 
   // La pestaña Vencidas solo aparece si hay vencidas (o si está abierta).
   const tabs = $derived([
@@ -152,7 +125,7 @@
       {/snippet}
     </Menu>
 
-    <!-- Empuja pendientes y ⋯ a la derecha (los filtros viven en las tablas) -->
+    <!-- Empuja pendientes, ⟳ y ⚙ a la derecha (los filtros viven en las tablas) -->
     <div class="flex-1"></div>
 
     <!-- Alerta de pendientes -->
@@ -164,84 +137,13 @@
       >{app.pendingCount} pendiente{app.pendingCount === 1 ? "" : "s"}</button>
     {/if}
 
-    <!-- Menú ⋯ -->
-    <Menu label="Más opciones" align="right" triggerClass={ghostBtn} panelClass="w-64">
-      {#snippet trigger()}<Icon name="more" class="h-5 w-5" />{/snippet}
-      {#snippet children(close)}
-        <div class="px-2.5 pt-1 pb-0.5 text-xs font-medium text-slate-400 dark:text-slate-500">Tema</div>
-        {#each THEMES as t (t.value)}
-          <button
-            class={itemClass}
-            role="menuitemradio"
-            aria-checked={theme.pref === t.value}
-            onclick={() => theme.set(t.value)}
-          >
-            <span class="w-4">{#if theme.pref === t.value}<Icon name="check" class="h-4 w-4" />{/if}</span>{t.label}
-          </button>
-        {/each}
-        <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
-        <button
-          class={itemClass}
-          role="menuitemcheckbox"
-          aria-checked={notifications.status === "on"}
-          disabled={notifications.status === "denied" || notifications.status === "unsupported"}
-          onclick={() => void (notifications.status === "on" ? notifications.disable() : notifications.enable())}
-        >
-          <span class="w-4">{#if notifications.status === "on"}<Icon name="check" class="h-4 w-4" />{/if}</span>
-          <span class="min-w-0 flex-1">
-            Recordatorios de pago
-            <span class="block text-xs text-slate-400 dark:text-slate-500">
-              {NOTIFY_LABEL[notifications.status]}
-              {#if notifications.status === "on"}· {notifications.background === "periodic" ? "también con la app cerrada" : "solo con la app abierta"}{/if}
-            </span>
-          </span>
-        </button>
-        {#if notifications.status === "denied"}
-          <!-- El navegador no deja volver a pedir el permiso: hay que desbloquearlo a mano. -->
-          <details class="mx-2.5 mb-1 rounded-md bg-amber-50 dark:bg-amber-950/40 px-2 py-1.5 text-xs text-amber-800 dark:text-amber-200">
-            <summary class="cursor-pointer font-medium">¿Cómo desbloquearlas?</summary>
-            <ol class="mt-1.5 list-decimal space-y-1.5 pl-4">
-              <li>En la app instalada: menú <strong>…</strong> de la ventana → Permisos → Notificaciones: <strong>Permitir</strong>.</li>
-              <li>
-                O abre en Edge:
-                <span class="mt-0.5 flex items-center gap-1">
-                  <code class="min-w-0 flex-1 break-all rounded bg-amber-100 dark:bg-amber-900/40 px-1 py-0.5 font-mono text-[11px]">{NOTIFY_SETTINGS_URL}</code>
-                  <button
-                    class="shrink-0 rounded px-1.5 py-0.5 font-medium hover:bg-amber-100 dark:hover:bg-amber-900/60"
-                    onclick={copySettingsUrl}
-                  >{copied ? "Copiado" : "Copiar"}</button>
-                </span>
-                y quita este sitio de «Bloquear».
-              </li>
-              <li>En Windows: Configuración → Sistema → Notificaciones → activa Edge y Cuentas.</li>
-            </ol>
-            <p class="mt-1.5 text-amber-700 dark:text-amber-300">Al volver a la app se detecta solo.</p>
-          </details>
-        {/if}
-        <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
-        <button class={itemClass} role="menuitem" onclick={() => { close(); void app.reload(); }}>
-          <Icon name="refresh" class="h-4 w-4" />Recargar desde disco
-        </button>
-        <button class={itemClass} role="menuitem" onclick={() => { close(); void app.pickRoot("existing"); }}>
-          <Icon name="folder" class="h-4 w-4" />
-          <span class="min-w-0 flex-1">
-            Cambiar carpeta
-            {#if app.rootName}<span class="block truncate text-xs text-slate-400 dark:text-slate-500">Actual: {app.rootName}</span>{/if}
-          </span>
-        </button>
-        <a class={itemClass} role="menuitem" href={GITHUB_URL} target="_blank" rel="noopener noreferrer" onclick={close}>
-          <Icon name="github" class="h-4 w-4" />Ver en GitHub
-        </a>
-        <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
-        <a
-          class="block rounded-md px-2.5 py-1.5 text-xs text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-          href={BUILD_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Ver este commit en GitHub"
-        >Versión {BUILD_SHORT} · {BUILD_DATE}</a>
-      {/snippet}
-    </Menu>
+    <!-- Acciones de la app -->
+    <button class={ghostBtn} onclick={() => app.reload()} aria-label="Recargar desde disco" title="Recargar desde disco">
+      <Icon name="refresh" class="h-5 w-5" />
+    </button>
+    <button class={ghostBtn} onclick={() => (showSettings = true)} aria-label="Configuración" title="Configuración">
+      <Icon name="settings" class="h-5 w-5" />
+    </button>
   </div>
 
   <!-- Pestañas -->
@@ -257,3 +159,7 @@
     {/each}
   </nav>
 </header>
+
+{#if showSettings}
+  <SettingsModal onClose={() => (showSettings = false)} />
+{/if}

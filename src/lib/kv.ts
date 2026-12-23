@@ -45,6 +45,6 @@ export const KV = {
   snapshot: "reminders.snapshot",
   /** "YYYY-MM-DD" del último día notificado (una notificación por día). */
   lastNotified: "reminders.lastNotified",
-  /** false si el usuario apagó los recordatorios en el menú ⋯. */
+  /** false si el usuario apagó los recordatorios en Configuración. */
   enabled: "reminders.enabled",
 } as const;

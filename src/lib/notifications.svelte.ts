@@ -1,5 +1,5 @@
 // Estado de los recordatorios en la página: permiso de notificaciones,
-// interruptor del menú ⋯ y registro de Periodic Background Sync.
+// interruptor de Configuración (SettingsModal), notificación de prueba y registro de Periodic Background Sync.
 
 import { KV, kvGet, kvSet } from "./kv";
 import { PERIODIC_SYNC_TAG } from "./reminders";
@@ -70,6 +70,30 @@ class NotificationsStore {
     const ps = (reg as unknown as { periodicSync?: PeriodicSyncManager } | null)?.periodicSync;
     await ps?.unregister(PERIODIC_SYNC_TAG).catch(() => {});
     this.background = "open-only";
+  }
+
+  /**
+   * Notificación de prueba para confirmar permiso + configuración de Windows.
+   * Tag propio: no reemplaza ni cuenta como el aviso diario (reminders.lastNotified).
+   * Devuelve un mensaje de error o null.
+   */
+  async sendTest(): Promise<string | null> {
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") {
+      return "Las notificaciones no están permitidas.";
+    }
+    const reg = await registration();
+    if (!reg) return "No se encontró el service worker de la app. Recarga la página.";
+    try {
+      await reg.showNotification("Notificación de prueba", {
+        body: "Si ves esto, los recordatorios funcionan.",
+        tag: "cuentas-prueba",
+        icon: "icon-192.png",
+        badge: "icon-192.png",
+      });
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
   }
 
   /** Registra el aviso en segundo plano si el navegador lo permite (PWA instalada). */
