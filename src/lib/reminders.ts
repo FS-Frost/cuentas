@@ -38,6 +38,16 @@ export function dueDateFor(period: string, monthNN: string, day: number): string
   return `${period}-${pad2(month)}-${pad2(Math.min(day, last))}`;
 }
 
+/**
+ * true si el mes ya llegó (no es futuro respecto a `now`): mes actual y anteriores.
+ * Regla única de «pendientes»: la usan la insignia de la barra y la vista Pendientes.
+ */
+export function isPastOrCurrentMonth(period: string, monthNN: string, now: Date = new Date()): boolean {
+  const year = Number(period);
+  if (year !== now.getFullYear()) return year < now.getFullYear();
+  return Number(monthNN) <= now.getMonth() + 1;
+}
+
 /** Días entre `due` y `today` (ambos "YYYY-MM-DD"); negativo si aún no vence. */
 export function daysBetween(due: string, today: string): number {
   const [ay, am, ad] = due.split("-").map(Number);

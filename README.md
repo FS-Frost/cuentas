@@ -45,11 +45,14 @@ API: **tus archivos nunca salen de tu equipo** (el sitio es estático, sin backe
   pestaña **Vencidas** (de cualquier año). Con la PWA instalada también avisa con la app
   cerrada (Periodic Background Sync: aprox. una vez al día, cuando el navegador decida, y
   con los datos de la última vez que abriste la app). Se activa o apaga en el menú `⋯`.
-- Servicios recurrentes (plantilla) + "Aplicar plantilla" y "Copiar mes anterior".
+- Servicios recurrentes (plantilla) en tabla, con día de pago; se agregan con «+ Recurrente»
+  o desde el panel de un servicio («+ Agregar a recurrentes»). "Aplicar plantilla" y
+  "Copiar mes anterior" crean las carpetas que falten en un mes.
 - El mes se ve como tabla (Estado · Tipo · Servicio · Comprobantes) con filtro por columna
   (texto sin mayúsculas ni tildes, o selección) y orden por columna; los filtros se
   mantienen al cambiar de mes.
-- Pendientes del año en tabla (Mes · Tipo · Servicio) con los mismos filtros.
+- Pendientes del año en tabla (Mes · Tipo · Servicio · Vence), solo del mes actual hacia
+  atrás, con los mismos filtros.
 - Refresco al volver a la ventana y botón Recargar (para cambios hechos desde el
   Explorador o la nube).
 - Instalable y usable sin conexión; avisa cuando hay una versión nueva ("Recargar").

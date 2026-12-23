@@ -8,6 +8,7 @@ import { readMetadata } from "../src/lib/domain/metadata";
 import {
   daysBetween,
   dueDateFor,
+  isPastOrCurrentMonth,
   lateLabel,
   notificationText,
   overdueFrom,
@@ -22,6 +23,16 @@ describe("cálculo puro", () => {
     expect(dueDateFor("2027", "02", 31)).toBe("2027-02-28");
     expect(dueDateFor("2028", "02", 30)).toBe("2028-02-29"); // bisiesto
     expect(dueDateFor("2026", "04", 31)).toBe("2026-04-30");
+  });
+
+  test("isPastOrCurrentMonth: mes actual y anteriores, nunca futuros", () => {
+    const now = new Date(2026, 11, 23); // 23-12-2026
+    expect(isPastOrCurrentMonth("2026", "12", now)).toBe(true);
+    expect(isPastOrCurrentMonth("2026", "01", now)).toBe(true);
+    expect(isPastOrCurrentMonth("2025", "12", now)).toBe(true);
+    expect(isPastOrCurrentMonth("2027", "01", now)).toBe(false);
+    const nov = new Date(2026, 10, 5);
+    expect(isPastOrCurrentMonth("2026", "12", nov)).toBe(false);
   });
 
   test("daysBetween cruza meses y años", () => {

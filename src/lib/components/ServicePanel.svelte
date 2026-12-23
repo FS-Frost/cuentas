@@ -97,6 +97,8 @@
     if (error) pushToast(error, "error");
   }
 
+  const isRecurring = $derived(app.isRecurring(service));
+
   // Día de pago (vale para este servicio en todos los meses).
   const dueDay = $derived(app.dueDays[service.folder] ?? null);
 
@@ -216,15 +218,21 @@
     <!-- Cabecera -->
     <div class="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 p-4">
       <div class="min-w-0">
-        {#if service.categoria}
-          <span class="text-xs font-medium text-slate-400 dark:text-slate-500">{service.categoria}</span>
-        {/if}
+        <!-- Mes del servicio: el mismo nombre existe en todos los meses. -->
+        <span class="text-xs font-medium text-slate-400 dark:text-slate-500">
+          {`${app.monthName} ${app.period}${service.categoria ? ` · ${service.categoria}` : ""}`}
+        </span>
         <h2 class="truncate text-lg font-semibold text-slate-800 dark:text-slate-100">{service.nombre}</h2>
-        <span
-          class="mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold {service.paid
-            ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
-            : 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300'}"
-        >{service.paid ? "Pagado" : "Pendiente"}</span>
+        <div class="mt-1 flex flex-wrap gap-1.5">
+          <span
+            class="inline-block rounded-full px-2 py-0.5 text-xs font-semibold {service.paid
+              ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+              : 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300'}"
+          >{service.paid ? "Pagado" : "Pendiente"}</span>
+          {#if isRecurring}
+            <span class="inline-block rounded-full bg-blue-100 dark:bg-blue-900/40 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:text-blue-300">Recurrente</span>
+          {/if}
+        </div>
       </div>
       <button class="rounded p-1 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" onclick={onClose} aria-label="Cerrar"
         ><Icon name="close" class="h-4 w-4" /></button
@@ -242,6 +250,13 @@
         onclick={() => (confirmTarget = { target: serviceTarget(), label: `el servicio "${service.nombre}"` })}
         >Eliminar</button
       >
+      {#if !isRecurring}
+        <button
+          class="text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400"
+          onclick={() => app.promoteToRecurring(service)}
+          title="Agregar a la plantilla de servicios recurrentes"
+        >+ Agregar a recurrentes</button>
+      {/if}
     </div>
 
     <!-- Zona de comprobantes -->

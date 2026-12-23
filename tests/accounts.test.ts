@@ -332,6 +332,14 @@ describe("inspectRoot", () => {
   });
 });
 
+describe("sameService", () => {
+  test("misma categoría y nombre, sin distinguir mayúsculas ni espacios", () => {
+    expect(accounts.sameService({ categoria: "Depto", nombre: "Aguas Andinas" }, { categoria: "depto", nombre: " aguas andinas " })).toBe(true);
+    expect(accounts.sameService({ categoria: null, nombre: "Aguas Andinas" }, { categoria: "Depto", nombre: "Aguas Andinas" })).toBe(false);
+    expect(accounts.sameService({ categoria: "", nombre: "Gas" }, { categoria: null, nombre: "Gas" })).toBe(true);
+  });
+});
+
 describe("defaultPeriod", () => {
   test("año en curso si existe; si no, el pasado más reciente; si todo es futuro, el más próximo", () => {
     expect(accounts.defaultPeriod(["2027", "2026", "2025"], "2026")).toBe("2026");

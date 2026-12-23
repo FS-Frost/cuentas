@@ -476,6 +476,16 @@ export async function listDueSnapshot(
   return items;
 }
 
+/** Mismo servicio (categoría + nombre), sin distinguir mayúsculas ni espacios extra. */
+export function sameService(
+  a: { categoria: string | null; nombre: string },
+  b: { categoria: string | null; nombre: string },
+): boolean {
+  const key = (s: { categoria: string | null; nombre: string }) =>
+    composeService(s.categoria, s.nombre).toLowerCase();
+  return key(a) === key(b);
+}
+
 export async function getRecurring(fs: Fs): Promise<RecurringService[]> {
   return (await readMetadata(fs)).recurringServices;
 }

@@ -2,12 +2,13 @@
 
 import { api, setFs } from "./api";
 import { browserFs } from "./fs/browser";
-import { createPeriod, defaultPeriod, inspectRoot, previousMonth } from "./domain/accounts";
+import { createPeriod, defaultPeriod, inspectRoot, previousMonth, sameService } from "./domain/accounts";
+import { composeService, validateName } from "./domain/naming";
 import * as rootStore from "./root";
 import { pushToast } from "./toast.svelte";
 import { SvelteSet } from "svelte/reactivity";
 import type { Filters, SortState } from "./table";
-import { isoDay, overdueFrom, type DueItem, type OverdueItem } from "./reminders";
+import { isoDay, isPastOrCurrentMonth, overdueFrom, type DueItem, type OverdueItem } from "./reminders";
 import { KV, kvSet } from "./kv";
 import { notifyDaily, setBadge, type Snapshot } from "./notifyDaily";
 import { notifications, swRegistration } from "./notifications.svelte";
@@ -54,16 +55,6 @@ const MONTH_NAMES = [
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
-}
-
-/** true si el mes (de un periodo dado) ya llegó, o sea no es futuro respecto a hoy. */
-function isPastOrCurrentMonth(period: string, monthNN: string): boolean {
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
-  const year = parseInt(period, 10);
-  if (year !== currentYear) return year < currentYear;
-  return parseInt(monthNN, 10) <= currentMonth;
 }
 
 class AppStore {
@@ -603,6 +594,64 @@ class AppStore {
     if (!res.ok) return pushToast(res.error ?? "No se pudo guardar.", "error");
     this.recurring = services;
     pushToast("Servicios recurrentes guardados.", "success");
+  }
+
+  /** true si (categoría, nombre) ya está en la plantilla (sin distinguir mayúsculas). */
+  isRecurring(s: { categoria: string | null; nombre: string }): boolean {
+    return this.recurring.some((r) => sameService(r, s));
+  }
+
+  /**
+   * Agrega (index = null) o edita un recurrente y su día de pago. El día se guarda
+   * en la carpeta del nombre resultante; si se renombró, el nombre viejo conserva
+   * el suyo (las carpetas existentes siguen usándolo). Devuelve false si falló.
+   */
+  async upsertRecurring(
+    index: number | null,
+    entry: RecurringService,
+    dueDay: number | null,
+  ): Promise<boolean> {
+    const clean: RecurringService = {
+      categoria: entry.categoria?.trim() ? entry.categoria.trim() : null,
+      nombre: entry.nombre.trim(),
+    };
+    const nameError = validateName(clean.nombre);
+    if (nameError) return pushToast(nameError, "error"), false;
+    if (clean.categoria) {
+      const catError = validateName(clean.categoria);
+      if (catError) return pushToast(`Categoría: ${catError}`, "error"), false;
+    }
+    if (this.recurring.some((r, i) => i !== index && sameService(r, clean))) {
+      return pushToast(`«${composeService(clean.categoria, clean.nombre)}» ya está en la plantilla.`, "error"), false;
+    }
+    const list = [...this.recurring];
+    if (index === null) list.push(clean);
+    else list[index] = clean;
+    const res = await api.setRecurring({ services: list });
+    if (!res.ok) return pushToast(res.error ?? "No se pudo guardar.", "error"), false;
+    this.recurring = list;
+    const folder = composeService(clean.categoria, clean.nombre);
+    if ((this.dueDays[folder] ?? null) !== dueDay) await this.setDueDay(folder, dueDay);
+    pushToast(index === null ? `«${folder}» agregado a recurrentes.` : `«${folder}» actualizado.`, "success");
+    return true;
+  }
+
+  /** Quita un recurrente de la plantilla. No toca carpetas, comprobantes ni su día de pago. */
+  async removeRecurring(index: number): Promise<boolean> {
+    const entry = this.recurring[index];
+    if (!entry) return false;
+    const list = this.recurring.filter((_, i) => i !== index);
+    const res = await api.setRecurring({ services: list });
+    if (!res.ok) return pushToast(res.error ?? "No se pudo guardar.", "error"), false;
+    this.recurring = list;
+    pushToast(`«${composeService(entry.categoria, entry.nombre)}» quitado de recurrentes.`, "success");
+    return true;
+  }
+
+  /** «+ Agregar a recurrentes» desde un servicio del mes (conserva su día de pago). */
+  async promoteToRecurring(s: ServiceInfo): Promise<boolean> {
+    if (this.isRecurring(s)) return true;
+    return this.upsertRecurring(null, { categoria: s.categoria, nombre: s.nombre }, this.dueDays[s.folder] ?? null);
   }
 }
 
