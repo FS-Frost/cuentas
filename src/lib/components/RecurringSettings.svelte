@@ -69,6 +69,29 @@
 
   // ---- Quitar ----
   let removing = $state<Row | null>(null);
+  /** ¿Alguna carpeta usa ese nombre? null mientras se revisa. Decide si se borra el día de pago. */
+  let removingUsed = $state<boolean | null>(null);
+
+  function askRemove(r: Row) {
+    removing = r;
+    removingUsed = null;
+    const folder = r.folder;
+    void app.isServiceFolderUsed(folder).then((used) => {
+      // Comparar por carpeta: `removing` es un proxy de $state, nunca === r.
+      if (removing?.folder === folder) removingUsed = used;
+    });
+  }
+
+  const removeMessage = $derived.by(() => {
+    if (!removing) return "";
+    const base = `¿Quitar «${removing.folder}» de la plantilla? No borra carpetas ni comprobantes; solo deja de crearse con «Aplicar plantilla».`;
+    const day = app.dueDays[removing.folder];
+    if (day === undefined) return base;
+    if (removingUsed === null) return `${base} Revisando si alguna carpeta usa «${removing.folder}»…`;
+    return removingUsed
+      ? `${base} Su día de pago (día ${day}) se conserva porque hay carpetas «${removing.folder}» en tus meses.`
+      : `${base} Ninguna carpeta usa «${removing.folder}», así que también se borra su día de pago (día ${day}).`;
+  });
 
   let filters = $state<Filters>({});
   let sort = $state<SortState>(null);
@@ -126,7 +149,7 @@
               class="rounded-md p-1.5 text-slate-400 dark:text-slate-500 hover:bg-rose-100 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400"
               onclick={(e) => {
                 e.stopPropagation(); // no abrir el modal de edición
-                removing = r;
+                askRemove(r);
               }}
               aria-label="Quitar {r.folder} de recurrentes"
               title="Quitar de recurrentes"
@@ -169,7 +192,7 @@
 {#if removing}
   <ConfirmModal
     title="Quitar de recurrentes"
-    message={`¿Quitar «${removing.folder}» de la plantilla? No borra carpetas, comprobantes ni su día de pago; solo deja de crearse con «Aplicar plantilla».`}
+    message={removeMessage}
     confirmLabel="Quitar"
     danger
     onConfirm={async () => {

@@ -476,6 +476,22 @@ export async function listDueSnapshot(
   return items;
 }
 
+/**
+ * true si alguna carpeta de servicio con ese nombre existe en cualquier mes de
+ * cualquier año (sin distinguir mayúsculas). Decide si al quitar un recurrente
+ * se conserva su día de pago (lo siguen usando carpetas) o se borra.
+ */
+export async function isServiceFolderUsed(fs: Fs, folder: string): Promise<boolean> {
+  const target = folder.toLowerCase();
+  for (const period of await listPeriods(fs)) {
+    for (const month of await listMonths(fs, period)) {
+      const services = await listServices(fs, period, month.nn);
+      if (services.some((s) => s.folder.toLowerCase() === target)) return true;
+    }
+  }
+  return false;
+}
+
 /** Mismo servicio (categoría + nombre), sin distinguir mayúsculas ni espacios extra. */
 export function sameService(
   a: { categoria: string | null; nombre: string },

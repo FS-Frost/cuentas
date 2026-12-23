@@ -638,15 +638,28 @@ class AppStore {
     return true;
   }
 
-  /** Quita un recurrente de la plantilla. No toca carpetas, comprobantes ni su día de pago. */
+  /** ¿Alguna carpeta de algún mes usa este nombre de servicio? (decide si se conserva su día de pago). */
+  async isServiceFolderUsed(folder: string): Promise<boolean> {
+    return (await api.isServiceFolderUsed({ folder })).used;
+  }
+
+  /**
+   * Quita un recurrente de la plantilla. No toca carpetas ni comprobantes. Su día
+   * de pago se conserva si alguna carpeta lo usa; si no, se borra (quedaría sin efecto).
+   */
   async removeRecurring(index: number): Promise<boolean> {
     const entry = this.recurring[index];
     if (!entry) return false;
+    const folder = composeService(entry.categoria, entry.nombre);
     const list = this.recurring.filter((_, i) => i !== index);
     const res = await api.setRecurring({ services: list });
     if (!res.ok) return pushToast(res.error ?? "No se pudo guardar.", "error"), false;
     this.recurring = list;
-    pushToast(`«${composeService(entry.categoria, entry.nombre)}» quitado de recurrentes.`, "success");
+    let dayRemoved = false;
+    if (this.dueDays[folder] !== undefined && !(await this.isServiceFolderUsed(folder))) {
+      dayRemoved = await this.setDueDay(folder, null);
+    }
+    pushToast(`«${folder}» quitado de recurrentes${dayRemoved ? " y su día de pago" : ""}.`, "success");
     return true;
   }
 

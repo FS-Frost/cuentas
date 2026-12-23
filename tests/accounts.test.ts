@@ -332,6 +332,17 @@ describe("inspectRoot", () => {
   });
 });
 
+describe("isServiceFolderUsed", () => {
+  test("busca la carpeta en todos los años y meses, sin distinguir mayúsculas", async () => {
+    await accounts.createPeriod(fsx, "2025");
+    await accounts.createPeriod(fsx, "2026");
+    await accounts.createService(fsx, "2025", "03", "Depto", "Enel");
+    expect(await accounts.isServiceFolderUsed(fsx, "[Depto] Enel")).toBe(true);
+    expect(await accounts.isServiceFolderUsed(fsx, "[depto] enel")).toBe(true);
+    expect(await accounts.isServiceFolderUsed(fsx, "algo")).toBe(false);
+  });
+});
+
 describe("sameService", () => {
   test("misma categoría y nombre, sin distinguir mayúsculas ni espacios", () => {
     expect(accounts.sameService({ categoria: "Depto", nombre: "Aguas Andinas" }, { categoria: "depto", nombre: " aguas andinas " })).toBe(true);

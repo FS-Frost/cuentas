@@ -114,6 +114,10 @@ export const api = {
     items: await accounts.listPending(fs(), period, onMonth),
   }),
 
+  isServiceFolderUsed: async ({ folder }: { folder: string }) => ({
+    used: await accounts.isServiceFolderUsed(fs(), folder),
+  }),
+
   // ---- Día de pago y recordatorios ----
   getDueDays: async () => ({ dueDays: await accounts.getDueDays(fs()) }),
   setDueDay: ({ folder, day }: { folder: string; day: number | null }) =>
