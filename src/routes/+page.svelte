@@ -32,15 +32,13 @@
 
   /** Desde Vencidas: puede ser de otro año. */
   async function gotoOverdue(period: string, monthNN: string, folder: string) {
-    if (period !== app.period) await app.setPeriod(period);
-    await gotoService(monthNN, folder);
+    await app.goTo(period, monthNN);
+    selected = app.services.find((s) => s.folder === folder) ?? null;
   }
 
   async function gotoService(monthNN: string, folder: string) {
-    await app.setMonth(monthNN);
-    app.view = "dashboard";
-    const found = app.services.find((s) => s.folder === folder);
-    selected = found ?? null;
+    await app.goTo(app.period, monthNN);
+    selected = app.services.find((s) => s.folder === folder) ?? null;
   }
 
   async function submitNewPeriod() {

@@ -2,7 +2,7 @@
 
 import { api, setFs } from "./api";
 import { browserFs } from "./fs/browser";
-import { createPeriod, inspectRoot } from "./domain/accounts";
+import { createPeriod, inspectRoot, previousMonth } from "./domain/accounts";
 import * as rootStore from "./root";
 import { pushToast } from "./toast.svelte";
 import { SvelteSet } from "svelte/reactivity";
@@ -410,10 +410,7 @@ class AppStore {
       pushToast(`No existe el periodo ${year}. Créalo primero.`, "info");
       return;
     }
-    if (this.period !== year) {
-      await this.setPeriod(year);
-    }
-    await this.setMonth(monthNN);
+    await this.goTo(year, monthNN);
   }
 
   async setPeriod(p: string): Promise<void> {
@@ -426,6 +423,20 @@ class AppStore {
   async setMonth(nn: string): Promise<void> {
     this.monthNN = nn;
     this.view = "dashboard";
+    await this.refresh();
+  }
+
+  /**
+   * Va a un año y mes a la vez, con un solo refresco. Cambiar primero el año y
+   * después el mes mostraba un instante el mes equivocado (ej. Dic 2027 al pasar
+   * de Dic 2026 a Ene 2027).
+   */
+  async goTo(period: string, monthNN: string): Promise<void> {
+    const yearChanged = period !== this.period;
+    this.period = period;
+    this.monthNN = monthNN;
+    this.view = "dashboard";
+    if (yearChanged) this.months = (await api.listMonths({ period })).months;
     await this.refresh();
   }
 
@@ -445,8 +456,7 @@ class AppStore {
       this.pendingYear = { year: period, monthNN };
       return;
     }
-    if (period !== this.period) await this.setPeriod(period);
-    await this.setMonth(monthNN);
+    await this.goTo(period, monthNN);
   }
 
   /** Confirmó crear el año al que se quería navegar. */
@@ -454,10 +464,14 @@ class AppStore {
     const pending = this.pendingYear;
     this.pendingYear = null;
     if (!pending) return;
-    if (await this.createPeriod(pending.year)) await this.setMonth(pending.monthNN);
+    await this.createPeriod(pending.year, pending.monthNN);
   }
 
-  async createPeriod(year: string): Promise<boolean> {
+  /**
+   * Crea un año con sus 12 meses y va a él: al mes indicado o, si no se indica,
+   * al mes actual si es el año en curso y a Enero si no (para empezar a llenarlo).
+   */
+  async createPeriod(year: string, monthNN?: string): Promise<boolean> {
     const res = await api.createPeriod({ year });
     if (!res.ok) {
       pushToast(res.error ?? "No se pudo crear el periodo.", "error");
@@ -465,7 +479,9 @@ class AppStore {
     }
     const { periods } = await api.listPeriods();
     this.periods = periods;
-    await this.setPeriod(year);
+    const now = new Date();
+    const target = monthNN ?? (year === String(now.getFullYear()) ? pad2(now.getMonth() + 1) : "01");
+    await this.goTo(year, target);
     pushToast(`Periodo ${year} creado con sus 12 meses.`, "success");
     return true;
   }
@@ -566,7 +582,8 @@ class AppStore {
       return false;
     }
     if (!from) {
-      pushToast("El mes anterior no tiene servicios.", "info");
+      const prev = previousMonth(this.period, this.monthNN);
+      pushToast(`${MONTH_NAMES[Number(prev.monthNN) - 1]} ${prev.period} no tiene servicios para copiar.`, "info");
       return true;
     }
     await this.refresh();

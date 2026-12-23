@@ -332,6 +332,13 @@ describe("inspectRoot", () => {
   });
 });
 
+describe("previousMonth", () => {
+  test("mes anterior, cruzando de año en enero", () => {
+    expect(accounts.previousMonth("2027", "01")).toEqual({ period: "2026", monthNN: "12" });
+    expect(accounts.previousMonth("2027", "12")).toEqual({ period: "2027", monthNN: "11" });
+  });
+});
+
 describe("gestionar años", () => {
   test("renombrar un año mueve su contenido y migra las notas", async () => {
     await accounts.createPeriod(fsx, "2062");

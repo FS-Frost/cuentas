@@ -356,7 +356,7 @@ export async function applyTemplate(
 }
 
 /** Mes cronológicamente anterior (cruza de año si es enero). */
-function previousMonth(period: string, monthNN: string): { period: string; monthNN: string } {
+export function previousMonth(period: string, monthNN: string): { period: string; monthNN: string } {
   const n = parseInt(monthNN, 10);
   if (n > 1) return { period, monthNN: String(n - 1).padStart(2, "0") };
   const prevYear = String(parseInt(period, 10) - 1);
