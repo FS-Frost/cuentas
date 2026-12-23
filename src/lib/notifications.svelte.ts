@@ -128,7 +128,13 @@ class NotificationsStore {
       const perms = await describePermission();
       // Releer el permiso para que el interruptor no siga diciendo «Activadas».
       await this.init();
-      return `No se pudo mostrar la notificación (${reason}). Permiso según el navegador: ${perms}.`;
+      // Con el sitio permitido, este error suele venir de Windows: el interruptor
+      // general de notificaciones apagado hace que Edge niegue el permiso.
+      const windowsHint =
+        perms.includes("Notification=granted") && perms.includes("permissions=granted")
+          ? " Revisa Windows → Configuración → Sistema → Notificaciones: el interruptor general «Notificaciones» y Microsoft Edge deben estar activados; luego reinicia Edge."
+          : "";
+      return `No se pudo mostrar la notificación (${reason}). Permiso según el navegador: ${perms}.${windowsHint}`;
     }
   }
 

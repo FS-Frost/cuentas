@@ -134,7 +134,7 @@
               </span>
               y quita este sitio de «Bloquear».
             </li>
-            <li>En Windows: Configuración → Sistema → Notificaciones → activa Edge y Cuentas.</li>
+            <li>En Windows: Configuración → Sistema → Notificaciones → activa el interruptor general <strong>Notificaciones</strong> y también Edge y Cuentas; luego reinicia Edge.</li>
           </ol>
           <p class="mt-2 text-amber-700 dark:text-amber-300">Al volver a la app se detecta solo.</p>
         </details>
