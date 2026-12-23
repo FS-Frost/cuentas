@@ -6,6 +6,19 @@
   import Menu from "./Menu.svelte";
   import { notifications } from "../notifications.svelte";
 
+  // Edge no deja abrir edge:// desde una página: se copia para pegarla en la barra.
+  const NOTIFY_SETTINGS_URL = "edge://settings/content/notifications";
+  let copied = $state(false);
+  async function copySettingsUrl() {
+    try {
+      await navigator.clipboard.writeText(NOTIFY_SETTINGS_URL);
+      copied = true;
+      setTimeout(() => (copied = false), 2000);
+    } catch {
+      /* sin portapapeles: la dirección queda visible para copiarla a mano */
+    }
+  }
+
   const NOTIFY_LABEL: Record<string, string> = {
     on: "activadas",
     off: "desactivadas",
@@ -185,15 +198,25 @@
         </button>
         {#if notifications.status === "denied"}
           <!-- El navegador no deja volver a pedir el permiso: hay que desbloquearlo a mano. -->
-          <div class="mx-2.5 mb-1 rounded-md bg-amber-50 dark:bg-amber-950/40 p-2 text-xs text-amber-800 dark:text-amber-200">
-            <p class="mb-1 font-medium">Para desbloquearlas:</p>
-            <ol class="list-decimal space-y-0.5 pl-4">
-              <li>App instalada: menú <strong>…</strong> de la ventana → Configuración de la aplicación → Notificaciones: <strong>Permitir</strong>.</li>
-              <li>O en Edge: <code class="select-all">edge://settings/content/notifications</code> → quita este sitio de «Bloquear».</li>
-              <li>En Windows: Configuración → Sistema → Notificaciones → activa Microsoft Edge y Cuentas.</li>
+          <details class="mx-2.5 mb-1 rounded-md bg-amber-50 dark:bg-amber-950/40 px-2 py-1.5 text-xs text-amber-800 dark:text-amber-200">
+            <summary class="cursor-pointer font-medium">¿Cómo desbloquearlas?</summary>
+            <ol class="mt-1.5 list-decimal space-y-1.5 pl-4">
+              <li>En la app instalada: menú <strong>…</strong> de la ventana → Permisos → Notificaciones: <strong>Permitir</strong>.</li>
+              <li>
+                O abre en Edge:
+                <span class="mt-0.5 flex items-center gap-1">
+                  <code class="min-w-0 flex-1 break-all rounded bg-amber-100 dark:bg-amber-900/40 px-1 py-0.5 font-mono text-[11px]">{NOTIFY_SETTINGS_URL}</code>
+                  <button
+                    class="shrink-0 rounded px-1.5 py-0.5 font-medium hover:bg-amber-100 dark:hover:bg-amber-900/60"
+                    onclick={copySettingsUrl}
+                  >{copied ? "Copiado" : "Copiar"}</button>
+                </span>
+                y quita este sitio de «Bloquear».
+              </li>
+              <li>En Windows: Configuración → Sistema → Notificaciones → activa Edge y Cuentas.</li>
             </ol>
-            <p class="mt-1">Al volver a la app se detecta solo.</p>
-          </div>
+            <p class="mt-1.5 text-amber-700 dark:text-amber-300">Al volver a la app se detecta solo.</p>
+          </details>
         {/if}
         <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
         <button class={itemClass} role="menuitem" onclick={() => { close(); void app.reload(); }}>
