@@ -20,6 +20,14 @@
   // Modales
   let showNewPeriod = $state(false);
   let newYear = $state(String(new Date().getFullYear()));
+  /** Casilla «crear también los recurrentes» al crear un año (marcada por defecto). */
+  let withTemplate = $state(true);
+  let showApplyTemplateYear = $state(false);
+
+  // La casilla vuelve a marcarse cada vez que se abre un aviso de crear año.
+  $effect(() => {
+    if (showNewPeriod || app.pendingYear) withTemplate = true;
+  });
   let showNewService = $state(false);
   let svcCategoria = $state("");
   let svcNombre = $state("");
@@ -42,7 +50,7 @@
   }
 
   async function submitNewPeriod() {
-    if (await app.createPeriod(newYear)) showNewPeriod = false;
+    if (await app.createPeriod(newYear, undefined, withTemplate)) showNewPeriod = false;
   }
 
   // Renombrar / eliminar el año seleccionado
@@ -107,6 +115,7 @@
       onNewPeriod={() => (showNewPeriod = true)}
       onRenamePeriod={openRenamePeriod}
       onDeletePeriod={openDeletePeriod}
+      onApplyTemplateYear={() => (showApplyTemplateYear = true)}
     />
 
     {#if app.overdue.length > 0 && app.view !== "overdue"}
@@ -157,12 +166,26 @@
       onkeydown={(e) => e.key === "Enter" && submitNewPeriod()}
     />
     <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">Se crearán automáticamente los 12 meses.</p>
+    {@render templateCheckbox()}
     {#snippet footer()}
       <button class="rounded-md px-3 py-1.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" onclick={() => (showNewPeriod = false)}>Cancelar</button>
       <button class="rounded-md bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700" onclick={submitNewPeriod}>Crear</button>
     {/snippet}
   </Modal>
 {/if}
+
+<!-- Casilla "aplicar plantilla" al crear un año (solo si la plantilla tiene servicios) -->
+{#snippet templateCheckbox()}
+  {#if app.recurring.length > 0}
+    <label class="mt-3 flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
+      <input type="checkbox" class="mt-0.5" bind:checked={withTemplate} />
+      <span>
+        Crear también los {app.recurring.length} servicio(s) recurrentes en los 12 meses
+        <span class="block text-xs text-slate-400 dark:text-slate-500">Con sus días de pago. Se puede cambiar después en cada mes.</span>
+      </span>
+    </label>
+  {/if}
+{/snippet}
 
 <!-- Modal: renombrar año -->
 {#if showRenamePeriod}
@@ -261,12 +284,28 @@
 
 <!-- Navegar con ‹ › hacia un año que no existe -->
 {#if app.pendingYear}
+  <Modal title={`Crear ${app.pendingYear.year}`} onClose={() => (app.pendingYear = null)}>
+    <p class="text-sm text-slate-600 dark:text-slate-300">
+      El año {app.pendingYear.year} no existe todavía. ¿Crearlo con sus 12 meses?
+    </p>
+    {@render templateCheckbox()}
+    {#snippet footer()}
+      <button class="rounded-md px-3 py-1.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" onclick={() => (app.pendingYear = null)}>Cancelar</button>
+      <button class="rounded-md bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700" onclick={() => app.confirmPendingYear(withTemplate)}>Crear {app.pendingYear?.year}</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+<!-- Aplicar la plantilla a un año ya creado (menú Año ▾) -->
+{#if showApplyTemplateYear}
   <ConfirmModal
-    title={`Crear ${app.pendingYear.year}`}
-    message={`El año ${app.pendingYear.year} no existe todavía. ¿Crearlo con sus 12 meses?`}
-    confirmLabel={`Crear ${app.pendingYear.year}`}
-    onConfirm={() => app.confirmPendingYear()}
-    onCancel={() => (app.pendingYear = null)}
+    title={`Aplicar plantilla a ${app.period}`}
+    message={`¿Crear los ${app.recurring.length} servicio(s) recurrentes en los 12 meses de ${app.period}? Solo se crean los que falten; lo que ya existe no se toca.`}
+    confirmLabel="Aplicar"
+    onConfirm={async () => {
+      if (await app.applyTemplateToYear()) showApplyTemplateYear = false;
+    }}
+    onCancel={() => (showApplyTemplateYear = false)}
   />
 {/if}
 

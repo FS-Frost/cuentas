@@ -114,6 +114,15 @@ export const api = {
     items: await accounts.listPending(fs(), period, onMonth),
   }),
 
+  applyTemplateToYear: async ({ period }: { period: string }) => {
+    try {
+      const recurring = await accounts.getRecurring(fs());
+      return { created: await accounts.applyTemplateToYear(fs(), period, recurring) };
+    } catch (e) {
+      return { created: 0, error: errMsg(e) };
+    }
+  },
+
   isServiceFolderUsed: async ({ folder }: { folder: string }) => ({
     used: await accounts.isServiceFolderUsed(fs(), folder),
   }),

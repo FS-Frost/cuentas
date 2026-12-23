@@ -332,6 +332,23 @@ describe("inspectRoot", () => {
   });
 });
 
+describe("applyTemplateToYear", () => {
+  test("crea la plantilla en los 12 meses y no duplica lo existente", async () => {
+    await accounts.createPeriod(fsx, "2027");
+    await accounts.createService(fsx, "2027", "03", "Depto", "Enel"); // ya existe en marzo
+    const recurring = [
+      { categoria: "Depto", nombre: "Enel" },
+      { categoria: null, nombre: "VTR" },
+    ];
+    expect(await accounts.applyTemplateToYear(fsx, "2027", recurring)).toBe(23); // 24 - 1 existente
+    for (const nn of ["01", "03", "12"]) {
+      expect((await accounts.listServices(fsx, "2027", nn)).map((s) => s.folder).sort()).toEqual(["VTR", "[Depto] Enel"]);
+    }
+    // Reaplicar no crea nada.
+    expect(await accounts.applyTemplateToYear(fsx, "2027", recurring)).toBe(0);
+  });
+});
+
 describe("isServiceFolderUsed", () => {
   test("busca la carpeta en todos los años y meses, sin distinguir mayúsculas", async () => {
     await accounts.createPeriod(fsx, "2025");

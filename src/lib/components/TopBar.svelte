@@ -10,10 +10,12 @@
     onNewPeriod,
     onRenamePeriod,
     onDeletePeriod,
+    onApplyTemplateYear,
   }: {
     onNewPeriod: () => void;
     onRenamePeriod: () => void;
     onDeletePeriod: () => void;
+    onApplyTemplateYear: () => void;
   } = $props();
 
   const now = new Date();
@@ -114,6 +116,11 @@
           <button class={itemClass} role="menuitem" onclick={() => { close(); onRenamePeriod(); }}>
             <Icon name="pencil" class="h-4 w-4" />Renombrar {app.period}
           </button>
+          {#if app.recurring.length > 0}
+            <button class={itemClass} role="menuitem" onclick={() => { close(); onApplyTemplateYear(); }}>
+              <Icon name="calendar" class="h-4 w-4" />Aplicar plantilla a {app.period}
+            </button>
+          {/if}
           <button
             class="{itemClass} !text-rose-600 dark:!text-rose-400"
             role="menuitem"

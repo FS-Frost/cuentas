@@ -457,32 +457,60 @@ class AppStore {
   }
 
   /** Confirmó crear el año al que se quería navegar. */
-  async confirmPendingYear(): Promise<void> {
+  async confirmPendingYear(withTemplate = false): Promise<void> {
     const pending = this.pendingYear;
     this.pendingYear = null;
     if (!pending) return;
-    await this.createPeriod(pending.year, pending.monthNN);
+    await this.createPeriod(pending.year, pending.monthNN, withTemplate);
   }
 
   /**
    * Crea un año con sus 12 meses y va a él: al mes indicado o, si no se indica,
    * al mes actual si es el año en curso y a Enero si no (para empezar a llenarlo).
+   * Con `withTemplate` (y plantilla no vacía) crea también los recurrentes en los 12 meses.
    */
-  async createPeriod(year: string, monthNN?: string): Promise<boolean> {
+  async createPeriod(year: string, monthNN?: string, withTemplate = false): Promise<boolean> {
     const res = await api.createPeriod({ year });
     if (!res.ok) {
       pushToast(res.error ?? "No se pudo crear el periodo.", "error");
       return false;
+    }
+    let created = 0;
+    if (withTemplate && this.recurring.length > 0) {
+      const tpl = await api.applyTemplateToYear({ period: year });
+      if (tpl.error) pushToast(`Año creado, pero no se pudo aplicar la plantilla: ${tpl.error}`, "error");
+      created = tpl.created;
     }
     const { periods } = await api.listPeriods();
     this.periods = periods;
     const now = new Date();
     const target = monthNN ?? (year === String(now.getFullYear()) ? pad2(now.getMonth() + 1) : "01");
     await this.goTo(year, target);
-    pushToast(`Periodo ${year} creado con sus 12 meses.`, "success");
+    pushToast(
+      created
+        ? `Periodo ${year} creado con sus 12 meses y ${created} servicio(s) de la plantilla.`
+        : `Periodo ${year} creado con sus 12 meses.`,
+      "success",
+    );
     return true;
   }
 
+  /** Aplica la plantilla a los 12 meses del año seleccionado (solo crea lo que falte). */
+  async applyTemplateToYear(): Promise<boolean> {
+    const year = this.period;
+    if (!year) return false;
+    const { created, error } = await api.applyTemplateToYear({ period: year });
+    if (error) {
+      pushToast(error, "error");
+      return false;
+    }
+    await this.refresh();
+    pushToast(
+      created ? `${created} servicio(s) creados en los 12 meses de ${year}.` : `Nada que crear: ${year} ya tenía la plantilla completa.`,
+      "success",
+    );
+    return true;
+  }
   /**
    * Renombra el año seleccionado. En Edge no hay move() para carpetas, así que
    * copia todo y borra la original: puede tardar; se muestra la pantalla de carga.

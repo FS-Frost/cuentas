@@ -368,6 +368,22 @@ export async function applyTemplate(
   );
 }
 
+/**
+ * Aplica la plantilla a los 12 meses de un año: crea solo las carpetas que
+ * falten (no toca las existentes). Devuelve cuántas creó en total.
+ */
+export async function applyTemplateToYear(
+  fs: Fs,
+  period: string,
+  recurring: RecurringService[],
+): Promise<number> {
+  let created = 0;
+  for (const month of await listMonths(fs, period)) {
+    created += await applyTemplate(fs, period, month.nn, recurring);
+  }
+  return created;
+}
+
 /** Mes cronológicamente anterior (cruza de año si es enero). */
 export function previousMonth(period: string, monthNN: string): { period: string; monthNN: string } {
   const n = parseInt(monthNN, 10);
