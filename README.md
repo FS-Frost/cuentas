@@ -35,8 +35,9 @@ API: **tus archivos nunca salen de tu equipo** (el sitio es estático, sin backe
 - **Estado automático**: un servicio con ≥1 comprobante = _pagado_; sin comprobantes = _pendiente_.
 - Categoría opcional por prefijo `[X]` en el nombre del servicio.
 - Importar comprobantes por **arrastrar y soltar** o botón (siempre copia el original).
-- PDF e imágenes se abren en una **pestaña nueva** con el visor del navegador; otros
-  archivos se descargan.
+- PDF e imágenes se abren en un **visor dentro de la app** a pantalla completa (‹ › para
+  pasar entre los comprobantes del servicio, con opción de abrir en otra pestaña o
+  descargar); otros archivos se descargan.
 - Notas por servicio (guardadas en `.cuentas.json` en la raíz).
 - **Día de pago** por servicio (1-31, vale para todos los meses; en el panel del servicio o en
   Recurrentes). El día que vence y cada día siguiente hasta subir el comprobante:

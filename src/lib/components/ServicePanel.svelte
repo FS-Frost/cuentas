@@ -5,6 +5,7 @@
   import { openOrDownload } from "../openFile";
   import type { FileInfo, ServiceInfo, TargetRef } from "../domain/types";
   import Modal from "./Modal.svelte";
+  import Viewer from "./Viewer.svelte";
   import ConfirmModal from "./ConfirmModal.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
 
@@ -81,7 +82,15 @@
     await importFiles(picked);
   }
 
+  // Visor en la app para PDF/imágenes; el resto se descarga directo.
+  const previewables = $derived(files.filter((f) => f.previewable));
+  let viewerIndex = $state<number | null>(null);
+
   async function openFile(file: FileInfo) {
+    if (file.previewable) {
+      viewerIndex = previewables.findIndex((f) => f.name === file.name);
+      return;
+    }
     const error = await openOrDownload(file.name, () =>
       api.readFile({ ...coords, name: file.name }),
     );
@@ -171,7 +180,7 @@
   // Escape cierra el panel, salvo que haya un modal abierto (ese se cierra primero).
   function onKeydown(e: KeyboardEvent) {
     if (e.key !== "Escape" || e.defaultPrevented) return;
-    if (renameTarget || pendingRename || confirmTarget) return;
+    if (renameTarget || pendingRename || confirmTarget || viewerIndex !== null) return;
     onClose();
   }
 
@@ -269,11 +278,11 @@
             <li class="flex items-center gap-2 rounded-lg border border-slate-100 dark:border-slate-800 p-2 hover:bg-slate-50 dark:hover:bg-slate-800">
               <Icon name={iconFor[file.ext] ?? "paperclip"} class="h-5 w-5 shrink-0 text-slate-400 dark:text-slate-500" />
               <div class="min-w-0 flex-1">
-                <div class="truncate text-sm text-slate-700 dark:text-slate-200" title={file.name}>{file.name}</div>
+                <button class="block max-w-full truncate text-left text-sm text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:underline" title={file.previewable ? `Ver ${file.name}` : `Descargar ${file.name}`} onclick={() => openFile(file)}>{file.name}</button>
                 <div class="text-xs text-slate-400 dark:text-slate-500">{fmtSize(file.sizeBytes)}</div>
               </div>
               <div class="flex shrink-0 items-center gap-1 text-xs">
-                <button class="rounded px-1.5 py-1 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700" onclick={() => openFile(file)} title={file.previewable ? "Abrir en pestaña nueva" : "Descargar"}><Icon name={file.previewable ? "external-link" : "download"} class="h-4 w-4" /></button>
+                <button class="rounded px-1.5 py-1 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700" onclick={() => openFile(file)} title={file.previewable ? "Ver" : "Descargar"}><Icon name={file.previewable ? "eye" : "download"} class="h-4 w-4" /></button>
                 <button class="rounded px-1.5 py-1 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700" onclick={() => openRename(fileTarget(file.name), "archivo", file.name)} title="Renombrar"><Icon name="pencil" class="h-4 w-4" /></button>
                 <button class="rounded px-1.5 py-1 text-slate-500 dark:text-slate-400 hover:bg-rose-100 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400" onclick={() => (confirmTarget = { target: fileTarget(file.name), label: `"${file.name}"` })} title="Eliminar"><Icon name="trash" class="h-4 w-4" /></button>
               </div>
@@ -353,5 +362,15 @@
     danger
     onConfirm={doDelete}
     onCancel={() => (confirmTarget = null)}
+  />
+{/if}
+
+{#if viewerIndex !== null && previewables.length > 0}
+  <Viewer
+    files={previewables}
+    bind:index={viewerIndex}
+    read={(name) => api.readFile({ ...coords, name })}
+    onClose={() => (viewerIndex = null)}
+    onError={(m) => pushToast(m, "error")}
   />
 {/if}

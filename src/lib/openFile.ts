@@ -1,5 +1,6 @@
-// Abrir un comprobante: pestaña nueva con el visor del navegador (PDF/imagen)
-// o descarga con su nombre original (el resto, ej .docx/.xlsx).
+// Abrir un comprobante fuera del visor de la app (Viewer.svelte): pestaña nueva
+// con el visor del navegador (PDF/imagen) o descarga con su nombre original
+// (el resto, ej .docx/.xlsx).
 
 import { isPreviewable, mimeOf } from "./domain/naming";
 
@@ -32,14 +33,19 @@ export async function openOrDownload(
   }
 
   try {
-    const url = URL.createObjectURL(await read());
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
+    downloadBlob(name, await read());
     return null;
   } catch (e) {
     return e instanceof Error ? e.message : String(e);
   }
+}
+
+/** Descarga un blob con su nombre original. */
+export function downloadBlob(name: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
 }

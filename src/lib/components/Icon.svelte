@@ -3,6 +3,7 @@
     | "close"
     | "trash"
     | "external-link"
+    | "eye"
     | "download"
     | "refresh"
     | "github"
@@ -42,6 +43,9 @@
     <path
       d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6h16ZM10 11v6M14 11v6"
     />
+  {:else if name === "eye"}
+    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z" />
+    <circle cx="12" cy="12" r="3" />
   {:else if name === "external-link"}
     <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
     <path d="M15 3h6v6" />
